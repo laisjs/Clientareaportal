@@ -5,6 +5,8 @@ import { Contract } from '../../data/contracts';
 import { StatusBadge } from './StatusBadge';
 import { ProductIcon } from './ProductIcon';
 import { PaymentLinkAlert } from './PaymentLinkAlert';
+import { QuantidadeAlteradaTag } from './QuantidadeAlteradaTag';
+import { AlteracaoQuantidadeTabela, TabelaAntesAgora } from './AlteracaoQuantidadeTabela';
 import {
   ChevronDown,
   FileText,
@@ -25,6 +27,10 @@ import {
   Snowflake,
   Eye,
   Download,
+  Truck,
+  FlaskConical,
+  Gauge,
+  ArrowRight,
 } from 'lucide-react';
 import { cn } from './ui/utils';
 import { toast } from 'sonner';
@@ -40,7 +46,9 @@ const ORDER_TYPE_BADGE: Record<string, string> = {
   recurrence: 'bg-[#0d99ff]/10 text-[#0d99ff] border border-[#0d99ff]/30',
   replacement: 'bg-yellow-50 text-yellow-600 border border-yellow-200',
   smartlab: 'bg-[#1bc47d]/10 text-[#1bc47d] border border-[#1bc47d]/30',
+  out_of_route: 'bg-[#500d5b]/10 text-[#500d5b] border border-[#500d5b]/20',
 };
+
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   em_separacao: 'Em Separação',
@@ -49,9 +57,18 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   aguardando: 'Aguardando',
 };
 
+const ORDER_STATUS_BADGE: Record<string, string> = {
+  entregue:    'bg-[#1bc47d]/10 text-[#1bc47d] border border-[#1bc47d]/20',
+  enviado:     'bg-[#0d99ff]/10 text-[#0d99ff] border border-[#0d99ff]/20',
+  em_separacao:'bg-amber-50 text-amber-700 border border-amber-200',
+  aguardando:  'bg-gray-100 text-gray-500 border border-gray-200',
+};
+
 export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [viewingTerm, setViewingTerm] = useState<TermRecord | null>(null);
+  const [expandedRemessas, setExpandedRemessas] = useState<Set<string>>(new Set());
+  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -121,7 +138,7 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
             <StatusBadge status={contract.status} />
             <ChevronDown
               className={`size-5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-              style={{ color: '#500d5b' }}
+              style={{ color: '#0057e5' }}
             />
           </div>
         </div>
@@ -178,8 +195,83 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
             </div>
           )}
 
-          {/* Produtos Incluídos no Plano */}
-          {contract.includedProducts && contract.includedProducts.length > 0 && (
+          {/* ── PRO CARE: Calendário de Entregas ── */}
+          {contract.isProCare && contract.procare && (() => {
+            const pc = contract.procare;
+            const nextDelivery = pc.calendario.find(e => e.status === 'programada');
+            return (
+              <>
+                {/* Próxima entrega — banner destacado */}
+                {nextDelivery && (
+                  <div className="px-5 py-3 bg-[#0057e5]/5 border-b border-[#0057e5]/10 flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-[#0057e5]/10 shrink-0">
+                      <Truck className="size-4 text-[#0057e5]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-bold text-[#0057e5] uppercase tracking-wider mb-0.5">Próxima entrega</p>
+                      <p className="text-sm font-semibold text-gray-900">
+                        {nextDelivery.previsaoEntrega}
+                        <span className="mx-2 text-gray-300">·</span>
+                        {nextDelivery.galoes} galões
+                        <span className="mx-2 text-gray-300">·</span>
+                        <span className="font-normal text-gray-500">Rota {pc.rota.nome}</span>
+                      </p>
+                      {nextDelivery.galoesAnteriores !== undefined && (
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <QuantidadeAlteradaTag />
+                          <span className="text-xs text-gray-500">Antes eram {nextDelivery.galoesAnteriores} galões</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Corte da carga</p>
+                      <p className="text-sm font-semibold text-gray-700">{pc.rota.dataCorte}</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Produtos Químicos Contratados */}
+                <div className="p-5 bg-white border-b border-gray-200">
+                  <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Produtos Contratados</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {pc.quimicos.map((q) => (
+                      <div key={q.codigo} className="flex items-start gap-3 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50/30">
+                        <div className="p-2 rounded-lg bg-[#0057e5]/10 shrink-0">
+                          <FlaskConical className="size-4 text-[#0057e5]" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-gray-900 leading-tight">{q.nome}</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">{q.formulacao}</p>
+                          <div className="flex items-center gap-3 mt-1.5">
+                            <span className="text-[11px] font-semibold text-gray-600">
+                              {q.mlVacaOrdenha} mL/vaca/ordenha
+                            </span>
+                            <span className="text-[11px] text-gray-400">
+                              R$ {q.precoLitro.toFixed(2)}/L · {q.volumeEmbalagem} L
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex items-center gap-4 px-3 py-2 bg-gray-50 rounded-lg border border-gray-100">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Vacas em lactação</span>
+                      <span className="text-sm font-semibold text-gray-900">{pc.vacasLactacao}</span>
+                    </div>
+                    <div className="w-px h-4 bg-gray-200" />
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Ordenhas/dia</span>
+                      <span className="text-sm font-semibold text-gray-900">{pc.ordenhasPorDia}</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
+          {/* Produtos Incluídos no Plano (não Pro Care) */}
+          {!contract.isProCare && contract.includedProducts && contract.includedProducts.length > 0 && (
             <div className="p-5 bg-white border-b border-gray-200">
               <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Incluído no seu plano</h4>
               <div className="flex flex-wrap gap-2">
@@ -198,8 +290,8 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
             <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-4">Dados do Cliente</h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-[#500d5b]/10">
-                  <Building2 className="size-4 text-[#500d5b]" />
+                <div className="p-2 rounded-lg bg-[#0057e5]/10">
+                  <Building2 className="size-4 text-[#0057e5]" />
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Razão Social</p>
@@ -207,8 +299,8 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-[#500d5b]/10">
-                  <Building2 className="size-4 text-[#500d5b]" />
+                <div className="p-2 rounded-lg bg-[#0057e5]/10">
+                  <Building2 className="size-4 text-[#0057e5]" />
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Nome Fantasia</p>
@@ -216,8 +308,8 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-[#500d5b]/10">
-                  <IdCard className="size-4 text-[#500d5b]" />
+                <div className="p-2 rounded-lg bg-[#0057e5]/10">
+                  <IdCard className="size-4 text-[#0057e5]" />
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
@@ -305,35 +397,75 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
           {/* Resumo Financeiro */}
           <div className="p-5 bg-white border-b border-gray-200">
             <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Resumo Financeiro do Contrato</h4>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
-                <div className="flex items-center gap-2 mb-2">
-                  <DollarSign className="size-3.5 text-gray-400" />
-                  <p className="text-[11px] text-gray-400 font-semibold uppercase">Plano {contract.productName}</p>
-                </div>
-                <p className="text-sm font-semibold text-gray-900">{formatCurrency(contract.values.currentValue)}</p>
-              </div>
 
-              <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
-                <div className="flex items-center gap-2 mb-2">
-                  <PlusCircle className="size-3.5 text-gray-400" />
-                  <p className="text-[11px] text-gray-400 font-semibold uppercase">Serviços Adicionais</p>
+            {contract.isProCare && contract.procare ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Package className="size-3.5 text-gray-400" />
+                    <p className="text-[11px] text-gray-400 font-semibold uppercase">Volume contratado</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">{contract.procare.galoesAno} galões/ano</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    {contract.procare.calendario.some(e => e.galoesAnteriores !== undefined)
+                      ? '4 entregas · quantidade pode variar por entrega'
+                      : `4 entregas de ${contract.procare.galoesAno / 4} galões`}
+                  </p>
                 </div>
-                <p className="text-sm font-semibold text-gray-900">{formatCurrency(additionalServicesTotal)}</p>
-              </div>
 
-              <div className="p-3 rounded-lg border-2 shadow-sm" style={{ borderColor: '#500d5b', backgroundColor: 'white' }}>
-                <div className="flex items-center gap-2 mb-2">
-                  <DollarSign className="size-3.5" style={{ color: '#500d5b' }} />
-                  <p className="text-[11px] font-semibold uppercase" style={{ color: '#500d5b' }}>Valor Total</p>
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Gauge className="size-3.5 text-gray-400" />
+                    <p className="text-[11px] text-gray-400 font-semibold uppercase">Mínimo contratual</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">{contract.procare.galoesMinimo} galões/ano</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">85% do volume total</p>
                 </div>
-                <p className="text-lg font-semibold" style={{ color: '#500d5b' }}>
-                  {formatCurrency(contract.values.finalValue)}
-                </p>
-              </div>
-            </div>
 
-            {contract.values.discounts && contract.values.discounts > 0 && (
+                <div className="p-3 rounded-lg border-2 shadow-sm" style={{ borderColor: '#0057e5', backgroundColor: 'white' }}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <DollarSign className="size-3.5" style={{ color: '#0057e5' }} />
+                    <p className="text-[11px] font-semibold uppercase" style={{ color: '#0057e5' }}>Valor do contrato</p>
+                  </div>
+                  <p className="text-lg font-semibold" style={{ color: '#0057e5' }}>
+                    {formatCurrency(contract.procare.valorContrato)}<span className="text-xs font-normal text-gray-400">/ano</span>
+                  </p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Média de {formatCurrency(contract.procare.mediaMensal)}/mês
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <DollarSign className="size-3.5 text-gray-400" />
+                    <p className="text-[11px] text-gray-400 font-semibold uppercase">Plano {contract.productName}</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">{formatCurrency(contract.values.currentValue)}</p>
+                </div>
+
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <PlusCircle className="size-3.5 text-gray-400" />
+                    <p className="text-[11px] text-gray-400 font-semibold uppercase">Serviços Adicionais</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">{formatCurrency(additionalServicesTotal)}</p>
+                </div>
+
+                <div className="p-3 rounded-lg border-2 shadow-sm" style={{ borderColor: '#0057e5', backgroundColor: 'white' }}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <DollarSign className="size-3.5" style={{ color: '#0057e5' }} />
+                    <p className="text-[11px] font-semibold uppercase" style={{ color: '#0057e5' }}>Valor Total</p>
+                  </div>
+                  <p className="text-lg font-semibold" style={{ color: '#0057e5' }}>
+                    {formatCurrency(contract.values.finalValue)}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!contract.isProCare && contract.values.discounts && contract.values.discounts > 0 && (
               <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-100 rounded-lg w-fit">
                 <CheckCircle className="size-3.5 text-[#1bc47d]" />
                 <p className="text-[11px] font-semibold text-[#1bc47d] uppercase">
@@ -435,71 +567,224 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
           {/* Histórico de Pagamentos */}
           <div className="p-5 bg-white border-b border-gray-200">
             <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Histórico de Pagamentos</h4>
-            {contract.paymentHistory.length > 0 ? (
-              <div className="space-y-2">
-                {contract.paymentHistory.map((payment) => {
-                  const colors = getPaymentStatusColor(payment.status);
-                  return (
-                    <div
-                      key={payment.id}
-                      className="flex items-center justify-between p-2.5 rounded-lg border transition-colors hover:bg-gray-50"
-                      style={{ borderColor: colors.border, backgroundColor: colors.bg }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <Calendar className="size-4 text-gray-400" />
-                        <span className="text-sm font-semibold text-gray-900">{payment.date}</span>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className="text-sm font-semibold text-gray-900">{formatCurrency(payment.amount)}</span>
-                        <span
-                          className="text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider"
-                          style={{ backgroundColor: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+            {contract.isProCare && contract.procare ? (() => {
+              const remessas = contract.procare.calendario;
+              const boletosPorRemessa = remessas.find(e => e.boletos.length > 0)?.boletos.length ?? 3;
+              return remessas.length > 0 ? (
+                <div className="space-y-2">
+                  {remessas.map((entrega) => {
+                    const key = entrega.id;
+                    const isOpen = expandedRemessas.has(key);
+                    const pendentes = entrega.boletos.filter(b => b.status === 'Pendente').length;
+                    const pagos = entrega.boletos.filter(b => b.status === 'Pago').length;
+                    const aFaturar = entrega.boletos.length === 0;
+                    return (
+                      <div key={key} className="rounded-lg border border-gray-200 overflow-hidden">
+                        {/* Header accordion */}
+                        <button
+                          className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors ${isOpen ? 'bg-gray-50' : 'bg-white hover:bg-gray-50/60'}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedRemessas(prev => {
+                              const next = new Set(prev);
+                              next.has(key) ? next.delete(key) : next.add(key);
+                              return next;
+                            });
+                          }}
                         >
-                          {payment.status}
-                        </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Truck className="size-3.5 text-gray-400 shrink-0" />
+                            <span className="text-sm font-semibold text-gray-900">
+                              {entrega.foraDaRota ? 'Primeira remessa · Fora da rota' : `Remessa #${entrega.numero}`}
+                            </span>
+                            <span className="text-xs text-gray-400">· {formatCurrency(entrega.valorEntrega)} · {entrega.galoes} galões</span>
+                            {entrega.galoesAnteriores !== undefined && <QuantidadeAlteradaTag />}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider ${
+                              aFaturar
+                                ? 'bg-gray-100 text-gray-500 border border-gray-200'
+                                : pendentes > 0
+                                  ? 'bg-amber-100 text-amber-700 border border-amber-200'
+                                  : 'bg-[#1bc47d]/10 text-[#1bc47d] border border-[#1bc47d]/20'
+                            }`}>
+                              {aFaturar
+                                ? 'A faturar'
+                                : pendentes > 0 ? `${pendentes} pendente${pendentes > 1 ? 's' : ''}` : `${pagos} pago${pagos > 1 ? 's' : ''}`}
+                            </span>
+                            <ChevronDown className={`size-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                          </div>
+                        </button>
+                        {/* Linhas de boleto */}
+                        {isOpen && entrega.galoesAnteriores !== undefined && (
+                          <div className="px-4 py-3 border-t border-gray-100">
+                            <AlteracaoQuantidadeTabela
+                              galoesAntes={entrega.galoesAnteriores}
+                              galoesDepois={entrega.galoes}
+                              valorAntes={entrega.galoesAnteriores * (entrega.valorEntrega / entrega.galoes)}
+                              valorDepois={entrega.valorEntrega}
+                              boletos={entrega.boletos.length || boletosPorRemessa}
+                            />
+                          </div>
+                        )}
+                        {isOpen && aFaturar && (
+                          <p className="px-4 py-3 text-xs text-gray-500 border-t border-gray-100">
+                            Os boletos desta remessa serão gerados após a entrega, prevista para {entrega.previsaoEntrega}.
+                          </p>
+                        )}
+                        {isOpen && !aFaturar && (
+                          <div className="divide-y divide-gray-100 border-t border-gray-100">
+                            {entrega.boletos.map((boleto) => {
+                              const colors = getPaymentStatusColor(boleto.status as 'Pago' | 'Pendente' | 'Falhou');
+                              return (
+                                <div
+                                  key={boleto.id}
+                                  className="flex items-center justify-between px-4 py-2.5"
+                                  style={{ backgroundColor: colors.bg }}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Calendar className="size-3.5 text-gray-400" />
+                                    <span className="text-sm text-gray-700">Vencimento {boleto.date}</span>
+                                  </div>
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-sm font-semibold text-gray-900">{formatCurrency(boleto.amount)}</span>
+                                    <span
+                                      className="text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider"
+                                      style={{ backgroundColor: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+                                    >
+                                      {boleto.status}
+                                    </span>
+                                    {boleto.status === 'Pendente' && (
+                                      <button
+                                        onClick={(e) => { e.stopPropagation(); toast.success('Download do boleto iniciado.'); }}
+                                        className="flex items-center gap-1 text-[11px] font-semibold text-[#0d99ff] hover:underline"
+                                      >
+                                        <Download className="size-3" />
+                                        Boleto
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-center py-8 rounded-lg border-2 border-dashed border-gray-100">
-                <FileText className="size-8 text-gray-300 mx-auto mb-2" />
-                <p className="text-sm text-gray-500 font-semibold">Nenhum pagamento registrado</p>
-              </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-8 rounded-lg border-2 border-dashed border-gray-100">
+                  <FileText className="size-8 text-gray-300 mx-auto mb-2" />
+                  <p className="text-sm text-gray-500 font-semibold">Nenhum pagamento registrado</p>
+                </div>
+              );
+            })() : (
+              contract.paymentHistory.length > 0 ? (
+                <div className="space-y-2">
+                  {contract.paymentHistory.map((payment) => {
+                    const colors = getPaymentStatusColor(payment.status);
+                    return (
+                      <div
+                        key={payment.id}
+                        className="flex items-center justify-between p-2.5 rounded-lg border transition-colors hover:bg-gray-50"
+                        style={{ borderColor: colors.border, backgroundColor: colors.bg }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <Calendar className="size-4 text-gray-400" />
+                          <span className="text-sm font-semibold text-gray-900">{payment.date}</span>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <span className="text-sm font-semibold text-gray-900">{formatCurrency(payment.amount)}</span>
+                          <span
+                            className="text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider"
+                            style={{ backgroundColor: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+                          >
+                            {payment.status}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-8 rounded-lg border-2 border-dashed border-gray-100">
+                  <FileText className="size-8 text-gray-300 mx-auto mb-2" />
+                  <p className="text-sm text-gray-500 font-semibold">Nenhum pagamento registrado</p>
+                </div>
+              )
             )}
           </div>
 
-          {/* Pedidos de Remessa (On Farm) */}
-          {contract.isOnFarm && contract.shipmentOrders && contract.shipmentOrders.length > 0 && (
+          {/* Pedidos de Remessa (On Farm e Pro Care) */}
+          {(contract.isOnFarm || contract.isProCare) && contract.shipmentOrders && contract.shipmentOrders.length > 0 && (
             <div className="p-5 bg-white border-b border-gray-200">
               <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Pedidos de Remessa</h4>
               <div className="space-y-2">
-                {contract.shipmentOrders.map((order) => (
-                  <div key={order.id} className="flex items-start justify-between p-3 rounded-lg border border-gray-100 bg-gray-50/30">
-                    <div className="flex items-start gap-3">
-                      <Package className="size-4 text-[#500d5b] shrink-0 mt-0.5" />
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded uppercase tracking-wider', ORDER_TYPE_BADGE[order.type] ?? 'bg-gray-50 text-gray-600 border border-gray-200')}>
+                {contract.shipmentOrders.map((order) => {
+                  const totalAtual = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                  const alterado = order.previousTotalQuantity !== undefined;
+                  // Pro Care é medido em galões; On Farm em unidades.
+                  const formatarQuantidade = (qtd: number) => (contract.isProCare ? `${qtd} galões` : `${qtd}`);
+                  const isOpen = expandedOrders.has(order.id);
+                  return (
+                    <div key={order.id} className="rounded-lg border border-gray-200 overflow-hidden">
+                      <button
+                        aria-expanded={isOpen}
+                        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${isOpen ? 'bg-gray-50' : 'bg-white hover:bg-gray-50/60'}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedOrders(prev => {
+                            const next = new Set(prev);
+                            next.has(order.id) ? next.delete(order.id) : next.add(order.id);
+                            return next;
+                          });
+                        }}
+                      >
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <Package className="size-3.5 text-[#0057e5] shrink-0" />
+                          <span className={cn('text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider', ORDER_TYPE_BADGE[order.type] ?? 'bg-gray-50 text-gray-600 border border-gray-200')}>
                             {order.orderTypeLabel}
                           </span>
-                          <span className="text-xs text-gray-400">Previsto: {order.expectedDate}</span>
+                          <span className="text-xs text-gray-400">
+                            Entrega prevista: {order.expectedDate}
+                            {contract.isProCare && ` · ${totalAtual} galões`}
+                          </span>
+                          {alterado && <QuantidadeAlteradaTag />}
                         </div>
-                        <div className="space-y-0.5">
-                          {order.items.map((item, idx) => (
-                            <p key={idx} className="text-xs text-gray-600">
-                              {item.name} <span className="font-semibold text-gray-900">× {item.quantity}</span>
-                            </p>
-                          ))}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={cn('text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider', ORDER_STATUS_BADGE[order.status] ?? 'bg-gray-100 text-gray-500 border border-gray-200')}>
+                            {ORDER_STATUS_LABELS[order.status] ?? order.status}
+                          </span>
+                          <ChevronDown className={`size-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                         </div>
-                      </div>
+                      </button>
+                      {isOpen && (
+                        <div className="px-4 py-3 border-t border-gray-100">
+                          <TabelaAntesAgora
+                            titulo={alterado ? 'A quantidade desta remessa mudou.' : undefined}
+                            linhas={[
+                              ...order.items.map((item) => ({
+                                label: item.name,
+                                antes: item.previousQuantity !== undefined && item.previousQuantity !== item.quantity
+                                  ? formatarQuantidade(item.previousQuantity)
+                                  : undefined,
+                                agora: formatarQuantidade(item.quantity),
+                              })),
+                              ...(contract.isProCare
+                                ? [{
+                                    label: 'Total',
+                                    antes: alterado ? formatarQuantidade(order.previousTotalQuantity!) : undefined,
+                                    agora: formatarQuantidade(totalAtual),
+                                  }]
+                                : []),
+                            ]}
+                          />
+                        </div>
+                      )}
                     </div>
-                    <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded shrink-0">
-                      {ORDER_STATUS_LABELS[order.status] ?? order.status}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -612,7 +897,7 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
           {/* Help Message */}
           <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 text-center">
             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
-              Dúvidas Contratuais? Contate <span className="text-[#500d5b]">suporte@rumina.com.br</span> ou ligue <span className="text-[#500d5b]">(31) 99509-3854</span>
+              Dúvidas Contratuais? Contate <span className="text-[#0057e5]">suporte@rumina.com.br</span> ou ligue <span className="text-[#0057e5]">(31) 99509-3854</span>
             </p>
           </div>
         </div>

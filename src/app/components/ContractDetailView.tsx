@@ -32,15 +32,37 @@ export function ContractDetailView({
   const isCardPayment = contract.billing.paymentMethod.toLowerCase().includes('cartão');
 
   // Verificar se existem produtos para exibir
-  const hasProducts = (contract.includedProducts && contract.includedProducts.length > 0) || 
-                      contract.productName || 
-                      (contract.additionalServices && contract.additionalServices.length > 0);
+  const hasProducts = (contract.includedProducts && contract.includedProducts.length > 0) ||
+                      contract.productName ||
+                      (contract.additionalServices && contract.additionalServices.length > 0) ||
+                      (contract.isProCare && contract.procare?.quimicos?.length > 0);
 
   // Verificar se existem informações de cobrança para exibir
   const hasBillingInfo = contract.values?.finalValue || contract.billing?.nextBillingDate;
 
   // Verificar se existe método de pagamento para exibir
   const hasPaymentMethod = contract.billing?.paymentMethod;
+
+  // Valores e labels dinâmicos por frequência de cobrança
+  const billingFrequency = contract.billing?.frequency ?? 'Mensal';
+  const frequencyLabel: Record<string, string> = {
+    Trimestral: '/trimestre',
+    Mensal: '/mês',
+    Anual: '/ano',
+  };
+  const frequencyDescription: Record<string, string> = {
+    Trimestral: 'Cobrança trimestral parcelada em 3 boletos mensais',
+    Mensal: 'Plano anual, pago mensalmente',
+    Anual: 'Plano anual, pago à vista',
+  };
+  const periodSuffix = frequencyLabel[billingFrequency] ?? '/ciclo';
+  const periodDescription = frequencyDescription[billingFrequency] ?? 'Plano recorrente';
+
+  // Para Pro Care, o valor por ciclo vem da primeira remessa regular (ignora a remessa fora da rota)
+  const remessaRegular = contract.procare?.calendario?.find((e: any) => !e.foraDaRota);
+  const displayValue = contract.isProCare && remessaRegular
+    ? remessaRegular.valorEntrega
+    : contract.values?.finalValue;
 
   return (
     <div className="py-6 px-6">
@@ -54,7 +76,21 @@ export function ContractDetailView({
               <h3 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-4">Incluído no seu plano</h3>
               
               <div className="space-y-3">
-                {contract.includedProducts && contract.includedProducts.length > 0 ? (
+                {contract.isProCare && contract.procare?.quimicos?.length > 0 ? (
+                  <>
+                    {contract.procare.quimicos.map((q: any, idx: number) => (
+                      <div key={idx} className="flex items-center gap-2.5">
+                        <CheckCircle className="size-3.5 text-[#0d99ff]" />
+                        <span className="text-sm font-normal text-gray-900">{q.nome}</span>
+                      </div>
+                    ))}
+                    {remessaRegular && (
+                      <p className="text-xs text-gray-400 mt-1">
+                        {remessaRegular.galoes} galões por remessa trimestral
+                      </p>
+                    )}
+                  </>
+                ) : contract.includedProducts && contract.includedProducts.length > 0 ? (
                   <>
                     {contract.includedProducts.slice(0, 4).map((product: any, idx: number) => (
                       <div key={idx} className="flex items-center gap-2.5">
@@ -94,23 +130,23 @@ export function ContractDetailView({
               <h3 className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-4">Cobrança e pagamento</h3>
               
               <div className="space-y-3">
-                {contract.values?.finalValue && (
+                {displayValue && (
                   <div className="flex items-baseline gap-2">
                     <p className="text-xl font-semibold text-gray-900">
-                      {formatCurrency(contract.values.finalValue)}
+                      {formatCurrency(displayValue)}
                     </p>
-                    <span className="text-sm font-normal text-gray-600">/mês</span>
+                    <span className="text-sm font-normal text-gray-600">{periodSuffix}</span>
                   </div>
                 )}
-                
+
                 {contract.billing?.nextBillingDate && (
                   <p className="text-sm text-gray-600">
                     Próximo pagamento em <span className="font-medium text-gray-900">{contract.billing.nextBillingDate}</span>
                   </p>
                 )}
-                
+
                 <p className="text-xs text-gray-500">
-                  Plano anual, pago mensalmente
+                  {periodDescription}
                 </p>
               </div>
             </div>

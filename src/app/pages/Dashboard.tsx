@@ -40,7 +40,7 @@ export function Dashboard() {
               <div className="flex items-center gap-2 text-xs font-semibold text-gray-400 tracking-widest mb-4">
                 <span className="capitalize">Rúmina</span>
                 <ChevronRight className="size-3" />
-                <span className="text-[#500d5b] capitalize">Meus contratos</span>
+                <span className="text-[#0057e5] capitalize">Meus contratos</span>
               </div>
               <h1 className="text-3xl font-semibold text-gray-900 tracking-tight">Meus Contratos</h1>
               <p className="text-sm text-gray-500 mt-3">Gestão e consulta institucional dos seus contratos ativos.</p>
@@ -53,7 +53,7 @@ export function Dashboard() {
               </div>
               <div className="w-px h-8 bg-gray-200 mx-2"></div>
               <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-lg border border-gray-200">
-                <FileText className="size-4 text-[#500d5b]" />
+                <FileText className="size-4 text-[#0057e5]" />
                 <span className="text-sm font-semibold text-gray-900">{activeContracts.length} Ativos</span>
               </div>
             </div>
@@ -100,7 +100,7 @@ export function Dashboard() {
 
         {/* Banner On Farm */}
         {hasOnFarm && (
-          <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 bg-[#500d5b]/[0.05] border border-[#500d5b]/20 rounded-xl">
+          <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 bg-[#0057e5]/[0.05] border border-[#0057e5]/20 rounded-xl">
             <div className="flex items-center gap-4">
               <ProductIcon productName="On Farm" size="md" className="shrink-0" />
               <div>
@@ -110,7 +110,7 @@ export function Dashboard() {
             </div>
             <button
               onClick={() => alert('Redirecionando para loja On Farm...')}
-              className="shrink-0 px-4 py-2 bg-[#500d5b] text-white text-sm font-semibold rounded-lg hover:bg-[#3d0a45] transition-colors"
+              className="shrink-0 px-4 py-2 bg-[#0057e5] text-white text-sm font-semibold rounded-lg hover:bg-[#0046c0] transition-colors"
             >
               Acessar Loja
             </button>

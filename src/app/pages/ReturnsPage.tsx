@@ -127,7 +127,7 @@ export function ReturnsPage() {
           <div className="flex items-center gap-2 text-xs font-semibold text-gray-400 tracking-widest mb-2">
             <span>Rúmina</span>
             <ChevronRight className="size-3" />
-            <span className="text-[#500d5b]">Devoluções</span>
+            <span className="text-[#0057e5]">Devoluções</span>
           </div>
           <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Devoluções</h1>
           <p className="text-xs text-gray-500 mt-1">Histórico de devoluções dos seus contratos On Farm.</p>
@@ -143,7 +143,7 @@ export function ReturnsPage() {
               <select
                 value={filters.period}
                 onChange={(e) => setFilters((prev) => ({ ...prev, period: e.target.value }))}
-                className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#500d5b]/20"
+                className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#0057e5]/20"
               >
                 {PERIOD_OPTIONS.map(({ label, value }) => (
                   <option key={value} value={value}>{label}</option>
@@ -157,7 +157,7 @@ export function ReturnsPage() {
             onClick={() => setFilters({ period: '' })}
             className={cn(
               'w-full sm:w-auto px-4 py-2 bg-white border rounded-lg text-xs font-semibold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors cursor-pointer',
-              filters.period ? 'border-[#500d5b] text-[#500d5b]' : 'border-gray-200 text-gray-500',
+              filters.period ? 'border-[#0057e5] text-[#0057e5]' : 'border-gray-200 text-gray-500',
             )}
           >
             <FilterX className="size-4" />
@@ -181,7 +181,7 @@ export function ReturnsPage() {
                 onClick={() => setIsGroupExpanded(!isGroupExpanded)}
               >
                 <div className="flex items-center gap-2.5">
-                  <RotateCcw className="size-5 text-[#500d5b]" />
+                  <RotateCcw className="size-5 text-[#0057e5]" />
                   <h2 className="text-sm font-semibold text-gray-900">On Farm</h2>
                 </div>
                 <div className="flex items-center gap-4">
@@ -189,7 +189,7 @@ export function ReturnsPage() {
                     <span className="font-semibold">{mockReturns.length}</span>{' '}
                     devolução{mockReturns.length !== 1 ? 'ões' : ''}
                   </span>
-                  <ChevronDown className={cn('size-4 text-[#500d5b] transition-transform duration-200 shrink-0', isGroupExpanded && 'rotate-180')} />
+                  <ChevronDown className={cn('size-4 text-[#0057e5] transition-transform duration-200 shrink-0', isGroupExpanded && 'rotate-180')} />
                 </div>
               </div>
 

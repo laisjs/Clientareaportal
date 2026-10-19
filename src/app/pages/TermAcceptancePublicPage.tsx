@@ -50,7 +50,7 @@ export function TermAcceptancePublicPage() {
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col">
       {/* Preview banner */}
-      <div className="bg-[#500d5b] text-white text-center py-2.5 text-[11px] font-semibold tracking-wider uppercase shrink-0">
+      <div className="bg-[#0057e5] text-white text-center py-2.5 text-[11px] font-semibold tracking-wider uppercase shrink-0">
         Visualização de Layout — Tela pública de aceite do Termo de Adesão
       </div>
 
@@ -65,7 +65,7 @@ export function TermAcceptancePublicPage() {
               className={cn(
                 'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors',
                 pageState === state
-                  ? 'bg-[#500d5b] text-white'
+                  ? 'bg-[#0057e5] text-white'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               )}
             >
@@ -103,8 +103,8 @@ export function TermAcceptancePublicPage() {
               {/* Header */}
               <div className="px-6 pt-6 pb-4 border-b border-gray-100">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-[#500d5b]/10 shrink-0">
-                    <FileSignature className="size-5 text-[#500d5b]" />
+                  <div className="p-2.5 rounded-xl bg-[#0057e5]/10 shrink-0">
+                    <FileSignature className="size-5 text-[#0057e5]" />
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-gray-900">Termo de Adesão</h2>
@@ -150,7 +150,7 @@ export function TermAcceptancePublicPage() {
                     checked={checked}
                     onChange={(e) => setChecked(e.target.checked)}
                     disabled={isLoading}
-                    className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-[#500d5b] cursor-pointer shrink-0"
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-[#0057e5] cursor-pointer shrink-0"
                   />
                   <span className="text-sm text-gray-700 leading-snug">
                     Li e concordo com o Termo de Adesão
@@ -171,8 +171,8 @@ export function TermAcceptancePublicPage() {
                   className={cn(
                     'w-full py-3 text-sm font-semibold text-white rounded-lg transition-all',
                     checked && !isLoading
-                      ? 'bg-[#500d5b] hover:bg-[#3d0a45] shadow-lg shadow-[#500d5b]/20'
-                      : 'bg-[#500d5b]/40 cursor-not-allowed'
+                      ? 'bg-[#0057e5] hover:bg-[#0046c0] shadow-lg shadow-[#0057e5]/20'
+                      : 'bg-[#0057e5]/40 cursor-not-allowed'
                   )}
                 >
                   {isLoading ? (

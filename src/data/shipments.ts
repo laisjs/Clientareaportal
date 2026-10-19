@@ -17,8 +17,9 @@ export interface Shipment {
   trackingStatus?: string;
   orderType: 'recurrence' | 'replacement' | 'smartlab';
   orderTypeLabel: string;
-  status: 'recebido' | 'a_vencer' | 'atrasado';
+  status: 'recebido' | 'a_vencer' | 'atrasado' | 'entregue' | 'em_separacao' | 'aguardando';
   dueDate: string;
+  departureDate?: string;
   paymentDate?: string;
   items: ShipmentItem[];
   trackingEvents: TrackingEvent[];
@@ -103,5 +104,81 @@ export const mockShipments: Shipment[] = [
     trackingEvents: [],
     contractId: '5',
     productGroup: 'On Farm',
+  },
+  {
+    id: 'pc-sh1',
+    orderNumber: 'REM-PC-001',
+    nfNumber: '004501',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #1',
+    status: 'entregue',
+    dueDate: '12/11/2024',
+    departureDate: '10/11/2024',
+    paymentDate: '12/11/2024',
+    items: [
+      { name: 'Rumi Pro Care DCA 50 L', quantity: 4 },
+      { name: 'Rumi Pro Care DCB 50 L', quantity: 4 },
+    ],
+    trackingEvents: [
+      { date: '12/11/2024', description: 'Produto entregue na fazenda', location: 'Uberaba/MG' },
+      { date: '11/11/2024', description: 'Veículo em rota de entrega', location: 'Uberaba/MG' },
+      { date: '10/11/2024', description: 'Remessa separada e enviada pelo CD', location: 'Belo Horizonte/MG' },
+    ],
+    contractId: '4',
+    productGroup: 'Pro Care',
+  },
+  {
+    id: 'pc-sh2',
+    orderNumber: 'REM-PC-002',
+    nfNumber: '004812',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #2',
+    status: 'entregue',
+    dueDate: '12/02/2025',
+    departureDate: '10/02/2025',
+    paymentDate: '12/02/2025',
+    items: [
+      { name: 'Rumi Pro Care DCA 50 L', quantity: 4 },
+      { name: 'Rumi Pro Care DCB 50 L', quantity: 4 },
+    ],
+    trackingEvents: [
+      { date: '12/02/2025', description: 'Produto entregue na fazenda', location: 'Uberaba/MG' },
+      { date: '11/02/2025', description: 'Veículo em rota de entrega', location: 'Uberaba/MG' },
+      { date: '10/02/2025', description: 'Remessa separada e enviada pelo CD', location: 'Belo Horizonte/MG' },
+    ],
+    contractId: '4',
+    productGroup: 'Pro Care',
+  },
+  {
+    id: 'pc-sh3',
+    orderNumber: 'REM-PC-003',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #3',
+    status: 'em_separacao',
+    dueDate: '12/05/2025',
+    departureDate: '10/05/2025',
+    items: [
+      { name: 'Rumi Pro Care DCA 50 L', quantity: 4 },
+      { name: 'Rumi Pro Care DCB 50 L', quantity: 4 },
+    ],
+    trackingEvents: [],
+    contractId: '4',
+    productGroup: 'Pro Care',
+  },
+  {
+    id: 'pc-sh4',
+    orderNumber: 'REM-PC-004',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #4',
+    status: 'aguardando',
+    dueDate: '12/08/2025',
+    departureDate: '10/08/2025',
+    items: [
+      { name: 'Rumi Pro Care DCA 50 L', quantity: 4 },
+      { name: 'Rumi Pro Care DCB 50 L', quantity: 4 },
+    ],
+    trackingEvents: [],
+    contractId: '4',
+    productGroup: 'Pro Care',
   },
 ];

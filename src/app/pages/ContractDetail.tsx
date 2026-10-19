@@ -17,7 +17,7 @@ export function ContractDetail({ contractId, onBack }: ContractDetailProps) {
           <h2 className="text-xl font-medium text-gray-900 mb-2">Contrato não encontrado</h2>
           <button 
             onClick={onBack}
-            className="text-[#500d5b] hover:text-[#3d0a45] text-sm font-medium"
+            className="text-[#0057e5] hover:text-[#0046c0] text-sm font-medium"
           >
             ← Voltar para lista de contratos
           </button>

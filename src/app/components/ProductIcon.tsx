@@ -3,6 +3,7 @@ import rumiFlowIcon from './../../assets/341e72b38085758e067f478121d4409fbd0baff
 import onFarmIcon from './../../assets/9ece7af519bbd55e5e9e28ec85a91ac808e02130.png';
 import rumiAnalyzerIcon from './../../assets/4804a2c362a4c486796fe203337e0ea6d69afa22.png';
 import rumiPulseIcon from './../../assets/7121ec929018bc8700d60cc718a8245b49c9b06f.png';
+import proCareIcon from './../../assets/rumi-procare-logo.svg';
 
 interface ProductIconProps {
   productName: string;
@@ -17,7 +18,7 @@ const productIconMap: { [key: string]: string } = {
   'On Farm': onFarmIcon,
   'Rumi Analyzer': rumiAnalyzerIcon,
   'Rumi Pulse': rumiPulseIcon,
-  'Pro Care': rumiPulseIcon, // Usando RP como fallback
+  'Pro Care': proCareIcon,
 };
 
 const sizeMap = {

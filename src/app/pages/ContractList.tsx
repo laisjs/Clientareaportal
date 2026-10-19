@@ -50,7 +50,7 @@ export function ContractList() {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <button
                       onClick={() => handleViewContract(contract.id)}
-                      className="text-sm font-medium text-gray-900 hover:text-[#500d5b] transition-colors"
+                      className="text-sm font-medium text-gray-900 hover:text-[#0057e5] transition-colors"
                     >
                       {contract.identifier}
                     </button>
@@ -67,7 +67,7 @@ export function ContractList() {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <button
                       onClick={() => handleViewContract(contract.id)}
-                      className="inline-flex items-center gap-1.5 text-sm text-[#500d5b] hover:text-[#3d0a45] font-medium transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm text-[#0057e5] hover:text-[#0046c0] font-medium transition-colors"
                     >
                       <FileText className="size-4" />
                       Ver detalhes

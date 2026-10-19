@@ -48,8 +48,8 @@ function EmailLinkConfirmationModal({ isOpen, onClose }: { isOpen: boolean; onCl
         <div className="px-6 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-[#500d5b]/10">
-                <Mail className="size-5 text-[#500d5b]" />
+              <div className="p-2 rounded-lg bg-[#0057e5]/10">
+                <Mail className="size-5 text-[#0057e5]" />
               </div>
               <div>
                 <h2 className="text-lg font-bold text-gray-900">Enviar link de cadastro</h2>
@@ -85,7 +85,7 @@ function EmailLinkConfirmationModal({ isOpen, onClose }: { isOpen: boolean; onCl
           </button>
           <button
             onClick={handleConfirm}
-            className="flex-1 px-6 py-3 bg-[#500d5b] text-white rounded-lg text-sm font-bold hover:bg-[#3d0a45] transition-colors shadow-lg shadow-[#500d5b]/20"
+            className="flex-1 px-6 py-3 bg-[#0057e5] text-white rounded-lg text-sm font-bold hover:bg-[#0046c0] transition-colors shadow-lg shadow-[#0057e5]/20"
           >
             Enviar Link
           </button>
@@ -157,8 +157,8 @@ function CardRegistrationModal({
         <div className="px-6 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-[#500d5b]/10">
-                <CreditCard className="size-5 text-[#500d5b]" />
+              <div className="p-2 rounded-lg bg-[#0057e5]/10">
+                <CreditCard className="size-5 text-[#0057e5]" />
               </div>
               <div>
                 <h2 className="text-lg font-bold text-gray-900">Cadastrar Novo Cartão</h2>
@@ -186,7 +186,7 @@ function CardRegistrationModal({
                   'w-full px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all',
                   errors.number
                     ? 'border-red-300 bg-red-50'
-                    : 'border-gray-200 focus:border-[#500d5b] focus:ring-4 focus:ring-[#500d5b]/10',
+                    : 'border-gray-200 focus:border-[#0057e5] focus:ring-4 focus:ring-[#0057e5]/10',
                 )}
               />
               <CreditCard className="absolute right-4 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
@@ -212,7 +212,7 @@ function CardRegistrationModal({
               placeholder="NOME COMPLETO"
               className={cn(
                 'w-full px-4 py-3 rounded-lg border-2 text-sm font-medium uppercase transition-all',
-                errors.holderName ? 'border-red-300 bg-red-50' : 'border-gray-200 focus:border-[#500d5b] focus:ring-4 focus:ring-[#500d5b]/10',
+                errors.holderName ? 'border-red-300 bg-red-50' : 'border-gray-200 focus:border-[#0057e5] focus:ring-4 focus:ring-[#0057e5]/10',
               )}
             />
             {errors.holderName && (
@@ -242,7 +242,7 @@ function CardRegistrationModal({
                   placeholder={field === 'expiryMonth' ? 'MM' : field === 'expiryYear' ? 'AAAA' : '123'}
                   className={cn(
                     'w-full px-4 py-3 rounded-lg border-2 text-sm font-medium text-center transition-all',
-                    errors[field] ? 'border-red-300 bg-red-50' : 'border-gray-200 focus:border-[#500d5b] focus:ring-4 focus:ring-[#500d5b]/10',
+                    errors[field] ? 'border-red-300 bg-red-50' : 'border-gray-200 focus:border-[#0057e5] focus:ring-4 focus:ring-[#0057e5]/10',
                   )}
                 />
                 {errors[field] && (
@@ -274,7 +274,7 @@ function CardRegistrationModal({
             </button>
             <button
               type="submit"
-              className="flex-1 px-6 py-3 bg-[#500d5b] text-white rounded-lg text-sm font-bold hover:bg-[#3d0a45] transition-colors shadow-lg shadow-[#500d5b]/20"
+              className="flex-1 px-6 py-3 bg-[#0057e5] text-white rounded-lg text-sm font-bold hover:bg-[#0046c0] transition-colors shadow-lg shadow-[#0057e5]/20"
             >
               Confirmar Cadastro
             </button>
@@ -322,8 +322,8 @@ function PaymentMethodSelectionModal({
         <div className="px-6 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-[#500d5b]/10">
-                <CreditCard className="size-5 text-[#500d5b]" />
+              <div className="p-2 rounded-lg bg-[#0057e5]/10">
+                <CreditCard className="size-5 text-[#0057e5]" />
               </div>
               <div>
                 <h2 className="text-lg font-bold text-gray-900">Alterar Meio de Pagamento</h2>
@@ -341,7 +341,7 @@ function PaymentMethodSelectionModal({
             className={cn(
               'flex items-center gap-4 p-5 rounded-xl border-2 cursor-pointer transition-all group hover:shadow-md',
               selectedMethod === 'Cartão de Crédito'
-                ? 'border-[#500d5b] bg-[#500d5b]/5 shadow-sm'
+                ? 'border-[#0057e5] bg-[#0057e5]/5 shadow-sm'
                 : 'border-gray-200 bg-white hover:border-gray-300',
             )}
           >
@@ -353,28 +353,28 @@ function PaymentMethodSelectionModal({
               onChange={(e) => setSelectedMethod(e.target.value)}
               className="sr-only"
             />
-            <div className={cn('p-3 rounded-lg transition-all', selectedMethod === 'Cartão de Crédito' ? 'bg-[#500d5b]/10' : 'bg-gray-50 group-hover:bg-gray-100')}>
-              <CreditCard className={cn('size-6', selectedMethod === 'Cartão de Crédito' ? 'text-[#500d5b]' : 'text-gray-400')} />
+            <div className={cn('p-3 rounded-lg transition-all', selectedMethod === 'Cartão de Crédito' ? 'bg-[#0057e5]/10' : 'bg-gray-50 group-hover:bg-gray-100')}>
+              <CreditCard className={cn('size-6', selectedMethod === 'Cartão de Crédito' ? 'text-[#0057e5]' : 'text-gray-400')} />
             </div>
             <div className="flex-1">
-              <p className={cn('text-base font-bold mb-0.5', selectedMethod === 'Cartão de Crédito' ? 'text-[#500d5b]' : 'text-gray-700')}>
+              <p className={cn('text-base font-bold mb-0.5', selectedMethod === 'Cartão de Crédito' ? 'text-[#0057e5]' : 'text-gray-700')}>
                 Cartão de Crédito
               </p>
               <p className="text-xs text-gray-500">Pagamento automático no cartão cadastrado</p>
             </div>
-            {selectedMethod === 'Cartão de Crédito' && <CheckCircle2 className="size-6 text-[#500d5b] shrink-0" />}
+            {selectedMethod === 'Cartão de Crédito' && <CheckCircle2 className="size-6 text-[#0057e5] shrink-0" />}
           </label>
 
           {/* Sub-seleção de método de cadastro do cartão */}
           {selectedMethod === 'Cartão de Crédito' && (
-            <div className="ml-4 pl-4 border-l-2 border-[#500d5b]/20 space-y-2">
+            <div className="ml-4 pl-4 border-l-2 border-[#0057e5]/20 space-y-2">
               <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Como deseja cadastrar o cartão?</p>
               {(['form', 'email'] as const).map((method) => (
                 <label
                   key={method}
                   className={cn(
                     'flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all',
-                    cardRegMethod === method ? 'border-[#500d5b]/40 bg-[#500d5b]/5' : 'border-gray-200 hover:bg-gray-50',
+                    cardRegMethod === method ? 'border-[#0057e5]/40 bg-[#0057e5]/5' : 'border-gray-200 hover:bg-gray-50',
                   )}
                 >
                   <input
@@ -385,8 +385,8 @@ function PaymentMethodSelectionModal({
                     onChange={() => setCardRegMethod(method)}
                     className="sr-only"
                   />
-                  <div className={cn('w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0', cardRegMethod === method ? 'border-[#500d5b]' : 'border-gray-300')}>
-                    {cardRegMethod === method && <div className="w-2 h-2 rounded-full bg-[#500d5b]" />}
+                  <div className={cn('w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0', cardRegMethod === method ? 'border-[#0057e5]' : 'border-gray-300')}>
+                    {cardRegMethod === method && <div className="w-2 h-2 rounded-full bg-[#0057e5]" />}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-gray-900">
@@ -444,7 +444,7 @@ function PaymentMethodSelectionModal({
           </button>
           <button
             onClick={handleConfirm}
-            className="flex-1 px-6 py-3 bg-[#500d5b] text-white rounded-lg text-sm font-bold hover:bg-[#3d0a45] transition-colors shadow-lg shadow-[#500d5b]/20"
+            className="flex-1 px-6 py-3 bg-[#0057e5] text-white rounded-lg text-sm font-bold hover:bg-[#0046c0] transition-colors shadow-lg shadow-[#0057e5]/20"
           >
             Confirmar alteração
           </button>
@@ -566,7 +566,7 @@ function ContractAccordion({ contract, isExpanded, onToggle, onPaymentMethodChan
                   <span className="text-[10px] font-bold text-amber-700 tracking-wider uppercase">Cartão próximo vencimento</span>
                 </div>
               )}
-              <ChevronDown className={cn('size-4 text-[#500d5b] transition-transform duration-200', isExpanded && 'rotate-180')} />
+              <ChevronDown className={cn('size-4 text-[#0057e5] transition-transform duration-200', isExpanded && 'rotate-180')} />
             </div>
           </div>
         </div>
@@ -625,7 +625,7 @@ export function BillingMethodsPage() {
               <div className="flex items-center gap-2 text-xs font-semibold text-gray-400 tracking-widest mb-2">
                 <span>Rúmina</span>
                 <ChevronRight className="size-3" />
-                <span className="text-[#500d5b]">Meio de Pagamento</span>
+                <span className="text-[#0057e5]">Meio de Pagamento</span>
               </div>
               <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Gestão de Meio de Pagamento</h1>
               <p className="text-xs text-gray-500 mt-1">Visualize e altere os meios de pagamento de cada contrato ativo.</p>

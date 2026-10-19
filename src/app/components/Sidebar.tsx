@@ -94,7 +94,7 @@ export function Sidebar({ activeTab, setActiveTab, isOpen, onClose, hasPendingOn
                 className={cn(
                   'w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 group',
                   isActive
-                    ? 'bg-[#500d5b]/[0.08] text-[#500d5b]'
+                    ? 'bg-[#0057e5]/[0.08] text-[#0057e5]'
                     : 'text-slate-600 hover:bg-gray-50',
                 )}
               >
@@ -102,19 +102,19 @@ export function Sidebar({ activeTab, setActiveTab, isOpen, onClose, hasPendingOn
                   <item.icon
                     className={cn(
                       'size-[18px] transition-colors',
-                      isActive ? 'text-[#500d5b]' : 'text-slate-400 group-hover:text-slate-600',
+                      isActive ? 'text-[#0057e5]' : 'text-slate-400 group-hover:text-slate-600',
                     )}
                   />
                   <span
                     className={cn(
                       'text-sm font-semibold tracking-tight',
-                      isActive ? 'text-[#500d5b]' : 'text-slate-600',
+                      isActive ? 'text-[#0057e5]' : 'text-slate-600',
                     )}
                   >
                     {item.label}
                   </span>
                 </div>
-                {isActive && <ChevronRight className="size-4 text-[#500d5b]" />}
+                {isActive && <ChevronRight className="size-4 text-[#0057e5]" />}
               </button>
             );
           })}
@@ -135,7 +135,7 @@ export function Sidebar({ activeTab, setActiveTab, isOpen, onClose, hasPendingOn
                 className={cn(
                   'w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 group',
                   isActive
-                    ? 'bg-[#500d5b]/[0.08] text-[#500d5b]'
+                    ? 'bg-[#0057e5]/[0.08] text-[#0057e5]'
                     : 'text-slate-600 hover:bg-gray-50',
                 )}
               >
@@ -143,19 +143,19 @@ export function Sidebar({ activeTab, setActiveTab, isOpen, onClose, hasPendingOn
                   <item.icon
                     className={cn(
                       'size-[18px] transition-colors',
-                      isActive ? 'text-[#500d5b]' : 'text-slate-400 group-hover:text-slate-600',
+                      isActive ? 'text-[#0057e5]' : 'text-slate-400 group-hover:text-slate-600',
                     )}
                   />
                   <span
                     className={cn(
                       'text-sm font-semibold tracking-tight',
-                      isActive ? 'text-[#500d5b]' : 'text-slate-600',
+                      isActive ? 'text-[#0057e5]' : 'text-slate-600',
                     )}
                   >
                     {item.label}
                   </span>
                 </div>
-                {isActive && <ChevronRight className="size-4 text-[#500d5b]" />}
+                {isActive && <ChevronRight className="size-4 text-[#0057e5]" />}
               </button>
             );
           })}

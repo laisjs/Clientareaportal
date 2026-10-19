@@ -48,7 +48,7 @@ const MOCK_SUBSCRIPTIONS: Subscription[] = [
     value: 'R$ 1.250,00', 
     nextBilling: '15/02/2026',
     paymentMethodId: 'm1',
-    color: '#500d5b'
+    color: '#0057e5'
   },
   { 
     id: 's2', 
@@ -78,7 +78,7 @@ const MOCK_SUBSCRIPTIONS: Subscription[] = [
     value: 'R$ 350,00', 
     nextBilling: '05/03/2026',
     paymentMethodId: 'm1',
-    color: '#500d5b'
+    color: '#0057e5'
   }
 ];
 
@@ -99,7 +99,7 @@ export function SubscriptionsBillingPage() {
       <div className="bg-white border-b border-gray-100 px-12 py-6">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-[#500d5b] tracking-tight">Gestão por Produto</h1>
+            <h1 className="text-2xl font-black text-[#0057e5] tracking-tight">Gestão por Produto</h1>
             <p className="text-[11px] font-bold text-gray-400 mt-1 uppercase tracking-[0.15em]">Associações de faturamento e serviços ativos</p>
           </div>
           
@@ -114,17 +114,17 @@ export function SubscriptionsBillingPage() {
 
       <main className="max-w-7xl mx-auto px-12 py-10">
         {/* Intro Alert */}
-        <div className="mb-10 p-5 bg-[#500d5b]/[0.02] border border-[#500d5b]/10 rounded-2xl flex items-center justify-between">
+        <div className="mb-10 p-5 bg-[#0057e5]/[0.02] border border-[#0057e5]/10 rounded-2xl flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="p-3 bg-white rounded-xl shadow-sm">
-              <RefreshCw className="size-5 text-[#500d5b]" />
+              <RefreshCw className="size-5 text-[#0057e5]" />
             </div>
             <div>
-              <p className="text-xs font-black text-[#500d5b] uppercase tracking-widest">Faturamento Independente</p>
+              <p className="text-xs font-black text-[#0057e5] uppercase tracking-widest">Faturamento Independente</p>
               <p className="text-[13px] text-gray-500 font-medium">Você pode definir um cartão diferente para cada um dos seus produtos iMilk.</p>
             </div>
           </div>
-          <button className="text-[10px] font-black text-[#500d5b] uppercase tracking-widest underline decoration-2 underline-offset-4 hover:opacity-70 transition-opacity cursor-pointer">
+          <button className="text-[10px] font-black text-[#0057e5] uppercase tracking-widest underline decoration-2 underline-offset-4 hover:opacity-70 transition-opacity cursor-pointer">
             Saiba como funciona
           </button>
         </div>
@@ -163,7 +163,7 @@ export function SubscriptionsBillingPage() {
                       <FileText className="size-4 text-gray-400" />
                     )}
                     <span>{currentMethod?.label}</span>
-                    <ChevronDown className="size-4 text-[#500d5b] ml-2" />
+                    <ChevronDown className="size-4 text-[#0057e5] ml-2" />
                   </div>
                 </div>
               </motion.div>
@@ -183,7 +183,7 @@ export function SubscriptionsBillingPage() {
             </div>
           </div>
 
-          <button className="flex items-center gap-3 px-8 py-4 bg-[#500d5b] text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-[#3d0a45] transition-all shadow-xl shadow-[#500d5b]/20 cursor-pointer">
+          <button className="flex items-center gap-3 px-8 py-4 bg-[#0057e5] text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-[#0046c0] transition-all shadow-xl shadow-[#0057e5]/20 cursor-pointer">
             Gerenciar Cartões Salvos
             <ArrowRightLeft className="size-4" />
           </button>

@@ -9,24 +9,31 @@ import {
   FileText,
   MapPin,
   Download,
-  ChevronUp
+  ChevronUp,
+  Truck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../components/ui/utils';
 import { ProductIcon } from '../components/ProductIcon';
+import { QuantidadeAlteradaTag } from '../components/QuantidadeAlteradaTag';
+import { AlteracaoQuantidadeTabela } from '../components/AlteracaoQuantidadeTabela';
+import { mockContracts, type Payment as ContractPayment, type ProCareEntrega } from '../../data/contracts';
 
 interface Payment {
   id: string;
   date: string;
   description: string;
   amount: number;
-  status: 'PAGO' | 'PENDENTE' | 'ATRASADO';
+  status: 'PAGO' | 'PENDENTE' | 'ATRASADO' | 'A FATURAR';
   paymentMethod: string;
   cardLastDigits: string;
   recurrence: string;
   reference: string;
   product: string;
   productName: string; // Nome do produto para mapear o ícone
+  recurrenceHint?: string; // Linha de apoio da recorrência (padrão: "Cobrança Automática")
+  referenceHint?: string; // Linha de apoio da referência (padrão: o produto)
+  alteracaoQuantidade?: { galoesAntes: number; galoesDepois: number; valorAntes: number; valorDepois: number; boletos: number };
 }
 
 const mockPayments: Payment[] = [
@@ -272,60 +279,73 @@ const mockPaymentsOnFarm: Payment[] = [
   },
 ];
 
-const mockPaymentsProCare: Payment[] = [
-  {
-    id: 'pc1',
-    date: '20/01/2025',
-    description: 'Fazenda Esperança',
-    amount: 1300.00,
-    status: 'PAGO',
-    paymentMethod: 'Cartão final',
-    cardLastDigits: '3456',
-    recurrence: 'Mensal',
-    reference: 'Mensalidade Jan/2025',
-    product: 'Pro Care',
-    productName: 'Pro Care'
-  },
-  {
-    id: 'pc2',
-    date: '20/12/2024',
-    description: 'Fazenda Esperança',
-    amount: 1300.00,
-    status: 'PAGO',
-    paymentMethod: 'Cartão final',
-    cardLastDigits: '3456',
-    recurrence: 'Mensal',
-    reference: 'Mensalidade Dez/2024',
-    product: 'Pro Care',
-    productName: 'Pro Care'
-  },
-  {
-    id: 'pc3',
-    date: '20/11/2024',
-    description: 'Fazenda Esperança',
-    amount: 1300.00,
-    status: 'PAGO',
+// Pro Care não tem mensalidade: cada remessa trimestral é faturada em um boleto
+// por mês coberto, o 1º vencendo 30 dias após a entrega. Os boletos vêm do
+// calendário de entregas do contrato, o mesmo exibido em Meus Contratos.
+const contratoProCare = mockContracts.find((c) => c.isProCare && c.procare);
+
+const PROCARE_STATUS: Record<ContractPayment['status'], Payment['status']> = {
+  Pago: 'PAGO',
+  Pendente: 'PENDENTE',
+  Falhou: 'ATRASADO',
+};
+
+function nomeRemessa(entrega: ProCareEntrega) {
+  return entrega.foraDaRota ? 'Primeira remessa · Fora da rota' : `Remessa #${entrega.numero}`;
+}
+
+// Soma meses a uma data DD/MM/AAAA, mantendo o dia.
+function somarMeses(data: string, meses: number) {
+  const [d, m, a] = data.split('/').map(Number);
+  const nova = new Date(a, m - 1 + meses, d);
+  return nova.toLocaleDateString('pt-BR');
+}
+
+function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRemessa: number): Payment[] {
+  // Remessa ainda não entregue: os boletos são previstos (1º vence 30 dias após a entrega, um por mês).
+  const previstos = entrega.boletos.length === 0;
+  const boletos = previstos
+    ? Array.from({ length: boletosPorRemessa }, (_, idx) => ({
+        id: `${entrega.id}-previsto-${idx + 1}`,
+        date: somarMeses(entrega.previsaoEntrega, idx + 1),
+        amount: entrega.valorEntrega / boletosPorRemessa,
+        status: 'A FATURAR' as const,
+      }))
+    : entrega.boletos.map((boleto) => ({ ...boleto, status: PROCARE_STATUS[boleto.status] }));
+  const total = boletos.length;
+  const valorPorGalao = entrega.valorEntrega / entrega.galoes;
+  const alteracaoQuantidade = entrega.galoesAnteriores !== undefined
+    ? {
+        galoesAntes: entrega.galoesAnteriores,
+        galoesDepois: entrega.galoes,
+        valorAntes: entrega.galoesAnteriores * valorPorGalao,
+        valorDepois: entrega.valorEntrega,
+        boletos: boletosPorRemessa,
+      }
+    : undefined;
+
+  return boletos.map((boleto, idx) => ({
+    id: boleto.id,
+    date: boleto.date,
+    description: `${nomeRemessa(entrega)} · boleto ${idx + 1} de ${total}`,
+    amount: boleto.amount,
+    status: boleto.status,
     paymentMethod: 'Boleto Bancário',
     cardLastDigits: '',
-    recurrence: 'Mensal',
-    reference: 'Mensalidade Nov/2024',
+    recurrence: `${total} boletos por remessa`,
+    recurrenceHint: 'Um boleto por mês coberto',
+    reference: `${nomeRemessa(entrega)} · ${entrega.galoes} galões`,
+    referenceHint: `${previstos ? 'Entrega prevista para' : 'Entregue em'} ${entrega.previsaoEntrega} · ${fazenda}`,
     product: 'Pro Care',
-    productName: 'Pro Care'
-  },
-  {
-    id: 'pc4',
-    date: '20/10/2024',
-    description: 'Fazenda Esperança',
-    amount: 1300.00,
-    status: 'PENDENTE',
-    paymentMethod: 'Boleto Bancário',
-    cardLastDigits: '',
-    recurrence: 'Mensal',
-    reference: 'Mensalidade Out/2024',
-    product: 'Pro Care',
-    productName: 'Pro Care'
-  },
-];
+    productName: 'Pro Care',
+    alteracaoQuantidade,
+  }));
+}
+
+function dataParaNumero(data: string) {
+  const [d, m, a] = data.split('/');
+  return Number(`${a}${m}${d}`);
+}
 
 function PaymentRow({ payment }: { payment: Payment }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -345,6 +365,8 @@ function PaymentRow({ payment }: { payment: Payment }) {
         return { bg: 'bg-yellow-50', border: 'border-yellow-200', text: 'text-yellow-600' };
       case 'ATRASADO':
         return { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-600' };
+      case 'A FATURAR':
+        return { bg: 'bg-gray-100', border: 'border-gray-200', text: 'text-gray-500' };
     }
   };
 
@@ -363,8 +385,9 @@ function PaymentRow({ payment }: { payment: Payment }) {
           
           <div className="flex items-center gap-2.5">
             <span className="text-gray-200">|</span>
-            <div className="flex items-center gap-1.5 text-gray-500">
+            <div className="flex flex-col items-start gap-1 text-gray-500">
               <span className="text-xs font-medium">{payment.description}</span>
+              {payment.alteracaoQuantidade && <QuantidadeAlteradaTag />}
             </div>
           </div>
 
@@ -380,7 +403,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
 
           <ChevronDown 
             className={cn(
-              "size-4 text-[#500d5b] transition-transform duration-200",
+              "size-4 text-[#0057e5] transition-transform duration-200",
               isExpanded ? "rotate-180" : ""
             )} 
           />
@@ -396,10 +419,13 @@ function PaymentRow({ payment }: { payment: Payment }) {
             transition={{ duration: 0.2, ease: 'easeOut' }}
           >
             <div className="px-5 pb-5 pt-1 border-t border-gray-100 bg-gray-50/30">
+              {payment.alteracaoQuantidade && (
+                <AlteracaoQuantidadeTabela {...payment.alteracaoQuantidade} className="mt-4" />
+              )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5 py-6">
                 <div className="flex items-start gap-3">
                   <div className="p-2.5 bg-white rounded-lg border border-gray-100 shadow-sm shrink-0">
-                    <CreditCard className="size-4 text-[#500d5b]" />
+                    <CreditCard className="size-4 text-[#0057e5]" />
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Meio de Pagamento</p>
@@ -417,7 +443,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
                   <div>
                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Recorrência</p>
                     <p className="text-sm font-bold text-gray-800 leading-tight">{payment.recurrence}</p>
-                    <p className="text-[10px] text-gray-400 font-medium mt-0.5">Cobrança Automática</p>
+                    <p className="text-[10px] text-gray-400 font-medium mt-0.5">{payment.recurrenceHint ?? 'Cobrança Automática'}</p>
                   </div>
                 </div>
 
@@ -428,14 +454,14 @@ function PaymentRow({ payment }: { payment: Payment }) {
                   <div>
                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Referência</p>
                     <p className="text-sm font-bold text-gray-800 leading-tight">{payment.reference}</p>
-                    <p className="text-[10px] text-gray-400 font-medium mt-0.5">{payment.product}</p>
+                    <p className="text-[10px] text-gray-400 font-medium mt-0.5">{payment.referenceHint ?? payment.product}</p>
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center justify-end gap-4 pt-4 border-t border-gray-100">
                 {payment.status === 'PAGO' && (
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-[11px] font-bold text-[#500d5b] uppercase tracking-widest shadow-sm hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer">
+                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-[11px] font-bold text-[#0057e5] uppercase tracking-widest shadow-sm hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer">
                     <Download className="size-3.5" />
                     Download Comprovante
                   </button>
@@ -446,6 +472,10 @@ function PaymentRow({ payment }: { payment: Payment }) {
                     <Download className="size-3.5" />
                     Download Boleto
                   </button>
+                )}
+
+                {payment.status === 'A FATURAR' && (
+                  <p className="text-xs text-gray-500">Este boleto será gerado depois da entrega da remessa.</p>
                 )}
               </div>
             </div>
@@ -555,7 +585,7 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
 
             <ChevronDown 
               className={cn(
-                "size-4 text-[#500d5b] transition-transform duration-200 shrink-0",
+                "size-4 text-[#0057e5] transition-transform duration-200 shrink-0",
                 isExpanded ? "rotate-180" : ""
               )} 
             />
@@ -614,6 +644,140 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
   );
 }
 
+function ProCarePaymentSection({ defaultExpanded = false }: { defaultExpanded?: boolean }) {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const [visibleCount, setVisibleCount] = useState(2);
+
+  useEffect(() => {
+    setIsExpanded(defaultExpanded);
+  }, [defaultExpanded]);
+
+  if (!contratoProCare?.procare) return null;
+  const pc = contratoProCare.procare;
+  const fazenda = contratoProCare.clientName;
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+
+  const todosBoletos = pc.calendario.flatMap((e) => e.boletos);
+  const pendentes = todosBoletos.filter((b) => b.status !== 'Pago');
+  const proximoVencimento = [...pendentes].sort((a, b) => dataParaNumero(a.date) - dataParaNumero(b.date))[0];
+  const boletosPorRemessa = pc.calendario.find((e) => e.boletos.length > 0)?.boletos.length ?? 3;
+
+  // Programadas primeiro (a próxima no topo); depois as entregues, da mais recente para a mais antiga.
+  const programadas = pc.calendario.filter((e) => e.status === 'programada');
+  const proxima = programadas[0];
+  const entregues = pc.calendario.filter((e) => e.status === 'entregue').reverse();
+  const remessas = [...programadas, ...entregues];
+  const visiveis = remessas.slice(0, visibleCount);
+  const hasMore = visibleCount < remessas.length;
+
+  return (
+    <section className="mb-2">
+      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden transition-all hover:shadow-sm">
+        <div
+          className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:bg-gray-50/50 transition-colors"
+          onClick={() => setIsExpanded(!isExpanded)}
+        >
+          <div className="flex items-center gap-2.5">
+            <ProductIcon productName="Pro Care" size="sm" />
+            <h2 className="text-sm font-semibold text-gray-900">Pro Care</h2>
+            <span className="text-xs text-gray-400 hidden sm:inline">· {fazenda}</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
+              <span>
+                <span className="font-semibold">{todosBoletos.length}</span> boleto{todosBoletos.length !== 1 ? 's' : ''}
+              </span>
+              <span className="text-gray-300">•</span>
+              {proximoVencimento ? (
+                <span>
+                  Próximo vencimento: <span className="font-semibold">{proximoVencimento.date}</span>
+                </span>
+              ) : (
+                <span>Nenhum boleto em aberto</span>
+              )}
+              {pendentes.length > 0 && (
+                <>
+                  <span className="text-gray-300">•</span>
+                  <span className="px-2 py-0.5 bg-yellow-100 border border-yellow-200 rounded-md text-[9px] font-bold text-yellow-700 uppercase">
+                    {pendentes.length} pendente{pendentes.length > 1 ? 's' : ''}
+                  </span>
+                </>
+              )}
+            </div>
+            <ChevronDown
+              className={cn('size-4 text-[#0057e5] transition-transform duration-200 shrink-0', isExpanded ? 'rotate-180' : '')}
+            />
+          </div>
+        </div>
+
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
+              <div className="px-4 pb-4 pt-2 border-t border-gray-100 bg-gray-50/30">
+                {/* Boletos agrupados por remessa */}
+                <div className="space-y-3 pt-3">
+                  {visiveis.map((entrega) => {
+                    const programada = entrega.status === 'programada';
+                    const boletos = boletosDaRemessa(entrega, fazenda, boletosPorRemessa);
+                    return (
+                      <div key={entrega.id}>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
+                          <Truck className="size-3.5 text-gray-400 shrink-0" />
+                          <span className="text-xs font-semibold text-gray-700">{nomeRemessa(entrega)}</span>
+                          <span className="text-xs text-gray-400">
+                            · {entrega.galoes} galões · {formatCurrency(entrega.valorEntrega)}
+                          </span>
+                          <span className="text-xs text-gray-400">
+                            · {programada ? `entrega prevista para ${entrega.previsaoEntrega}` : `entregue em ${entrega.previsaoEntrega}`}
+                          </span>
+                          {entrega.id === proxima?.id && (
+                            <span className="px-2 py-0.5 bg-gray-100 border border-gray-200 rounded-md text-[9px] font-bold text-gray-500 uppercase">
+                              Próxima remessa
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {boletos.map((payment) => (
+                            <PaymentRow key={payment.id} payment={payment} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {(hasMore || remessas.length > 2) && (
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVisibleCount(hasMore ? Math.min(visibleCount + 2, remessas.length) : 2);
+                      }}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                    >
+                      {hasMore ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
+                      {hasMore ? `Ver remessas anteriores (${remessas.length - visibleCount})` : 'Ver menos'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </section>
+  );
+}
+
 export function PaymentsPage() {
   return (
     <div className="bg-gray-50 pb-20 min-h-screen">
@@ -625,7 +789,7 @@ export function PaymentsPage() {
               <div className="flex items-center gap-2 text-xs font-semibold text-gray-400 tracking-widest mb-4">
                 <span className="capitalize">Portal iMilk</span>
                 <ChevronRight className="size-3" />
-                <span className="text-[#500d5b] capitalize">Meus pagamentos</span>
+                <span className="text-[#0057e5] capitalize">Meus pagamentos</span>
               </div>
               <h1 className="text-3xl font-semibold text-gray-900 tracking-tight">Meus Pagamentos</h1>
               <p className="text-sm text-gray-500 mt-3">Histórico de cobranças e faturas dos seus contratos.</p>
@@ -638,7 +802,7 @@ export function PaymentsPage() {
               </div>
               <div className="w-px h-8 bg-gray-200 mx-2"></div>
               <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-lg border border-gray-200">
-                <CreditCard className="size-4 text-[#500d5b]" />
+                <CreditCard className="size-4 text-[#0057e5]" />
                 <span className="text-sm font-semibold text-gray-900">Faturas em Dia</span>
               </div>
             </div>
@@ -652,10 +816,13 @@ export function PaymentsPage() {
           <div className="flex-1 min-w-[180px]">
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Contrato</p>
             <div className="relative">
-              <select className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#500d5b]/20">
+              <select className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#0057e5]/20">
                 <option>Todos os contratos</option>
                 <option>Ideagri Pró</option>
                 <option>Ideagri</option>
+                <option>Rumi Flow</option>
+                <option>On Farm</option>
+                <option>Pro Care</option>
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-gray-400 pointer-events-none" />
             </div>
@@ -664,7 +831,7 @@ export function PaymentsPage() {
           <div className="flex-1 min-w-[180px]">
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Status</p>
             <div className="relative">
-              <select className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#500d5b]/20">
+              <select className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#0057e5]/20">
                 <option>Todos os status</option>
                 <option>Pago</option>
                 <option>Pendente</option>
@@ -677,7 +844,7 @@ export function PaymentsPage() {
           <div className="flex-1 min-w-[180px]">
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Período</p>
             <div className="relative">
-              <select className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#500d5b]/20">
+              <select className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 appearance-none outline-none focus:ring-1 focus:ring-[#0057e5]/20">
                 <option>Qualquer período</option>
                 <option>Últimos 30 dias</option>
                 <option>Últimos 3 meses</option>
@@ -718,12 +885,7 @@ export function PaymentsPage() {
         />
 
         {/* PRO CARE Section */}
-        <PaymentSection
-          title="Pro Care"
-          description="Histórico de pagamentos do plano pro"
-          payments={mockPaymentsProCare}
-          productName="Pro Care"
-        />
+        <ProCarePaymentSection />
       </main>
     </div>
   );
