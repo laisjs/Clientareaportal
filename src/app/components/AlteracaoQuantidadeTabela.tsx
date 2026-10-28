@@ -1,4 +1,6 @@
 import { cn } from './ui/utils';
+import type { TipoAlteracao } from '../../data/contracts';
+import { descreverAlteracao } from './QuantidadeAlteradaTag';
 
 interface LinhaAntesAgora {
   label: string;
@@ -54,6 +56,9 @@ interface AlteracaoQuantidadeTabelaProps {
   valorAntes: number;
   valorDepois: number;
   boletos: number;
+  tipo?: TipoAlteracao;
+  /** Quantidade padrão por remessa, usada para explicar alterações pontuais */
+  galoesPadrao?: number;
   className?: string;
 }
 
@@ -64,11 +69,13 @@ export function AlteracaoQuantidadeTabela({
   valorAntes,
   valorDepois,
   boletos,
+  tipo,
+  galoesPadrao,
   className,
 }: AlteracaoQuantidadeTabelaProps) {
   return (
     <TabelaAntesAgora
-      titulo="A quantidade desta remessa mudou, por isso o valor também mudou."
+      titulo={`${descreverAlteracao(tipo, galoesPadrao !== undefined ? `${galoesPadrao} galões` : undefined)} O valor da remessa acompanha a nova quantidade.`}
       className={className}
       linhas={[
         { label: 'Quantidade', antes: `${galoesAntes} galões`, agora: `${galoesDepois} galões` },

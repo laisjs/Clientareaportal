@@ -494,6 +494,16 @@ Sub-componentes grandes devem ter arquivos próprios.
 - [INFERÊNCIA] O `@mui/material` instalado no `package.json` não está sendo usado e pode ser removido.
 - [INFERÊNCIA] Não há sistema de design compartilhado com o backoffice iMilk neste repositório.
 
+### Regras de negócio Pro Care (reunião de 26/10/2026)
+
+- O contrato não fixa quantidade: o cliente se compromete a comprar **no mínimo 85% de um volume estimado** no ano, a preço pré-acordado. Na interface, usar "Volume estimado" e "Valor estimado no ano" — nunca "volume contratado".
+- Consumir acima do estimado **não gera aditivo** no ano vigente. Só muda a operação (quantidade das remessas).
+- Alteração de quantidade de remessa tem dois tipos (`TipoAlteracao` em `src/data/contracts.ts`): `pontual` (só naquela remessa, as seguintes voltam ao padrão) e `permanente` (vira o novo padrão daquela remessa em diante).
+- A primeira remessa (fora da rota) inclui um pequeno estoque de segurança.
+- No iMilk, uma alteração cancela o contrato e gera um novo registro — isso é versionamento interno. **O portal deve exibir sempre um único contrato ao cliente**, sem contrato "encerrado + novo" e sem pedir novo aceite de termo por mudança de quantidade.
+- [PENDENTE] Renovação automática após 12 meses (reajuste por IPCA e recálculo do mínimo com base no ano anterior): não exige nova assinatura, mas deve gerar um aviso ao cliente. Fica para a fase da régua de comunicação — não implementar ainda.
+- [PENDENTE] Funcionalidade para o cliente ajustar a próxima remessa pelo portal (pontual ou permanente): discutida, ainda fora do escopo.
+
 ### Decisões de design pendentes
 
 - Comportamento da sidebar em mobile (drawer? bottom nav? hamburguer?).
@@ -507,4 +517,5 @@ Sub-componentes grandes devem ter arquivos próprios.
 
 ## 12. Histórico de Atualizações
 
+- 2026-10-28: Regras de negócio Pro Care (volume estimado, sem aditivo por consumo, alteração pontual x permanente, contrato único no portal).
 - 2026-03-31: Criação inicial do arquivo. Análise completa do repositório exportado do Figma Make. Cobertura: stack, design tokens, todos os componentes de domínio (5 componentes + 5 páginas/views), fluxos de usuário, convenções e limites de escopo.

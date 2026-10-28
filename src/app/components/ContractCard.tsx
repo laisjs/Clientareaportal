@@ -5,7 +5,8 @@ import { Contract } from '../../data/contracts';
 import { StatusBadge } from './StatusBadge';
 import { ProductIcon } from './ProductIcon';
 import { PaymentLinkAlert } from './PaymentLinkAlert';
-import { QuantidadeAlteradaTag } from './QuantidadeAlteradaTag';
+import { QuantidadeAlteradaTag, descreverAlteracao } from './QuantidadeAlteradaTag';
+import { ConsumoAnoProCare } from './ConsumoAnoProCare';
 import { AlteracaoQuantidadeTabela, TabelaAntesAgora } from './AlteracaoQuantidadeTabela';
 import {
   ChevronDown,
@@ -41,6 +42,10 @@ interface ContractCardProps {
   termPending?: boolean;
   onAcceptTerm?: () => void;
 }
+
+// Primeira remessa Pro Care: sai fora da rota e leva uma margem a mais.
+const TEXTO_ESTOQUE_SEGURANCA =
+  'Esta primeira remessa inclui uma pequena margem a mais (estoque de segurança), para você não ficar sem produto antes da próxima entrega.';
 
 const ORDER_TYPE_BADGE: Record<string, string> = {
   recurrence: 'bg-[#0d99ff]/10 text-[#0d99ff] border border-[#0d99ff]/30',
@@ -218,7 +223,7 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                       </p>
                       {nextDelivery.galoesAnteriores !== undefined && (
                         <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <QuantidadeAlteradaTag />
+                          <QuantidadeAlteradaTag tipo={nextDelivery.tipoAlteracao} />
                           <span className="text-xs text-gray-500">Antes eram {nextDelivery.galoesAnteriores} galões</span>
                         </div>
                       )}
@@ -229,6 +234,39 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                     </div>
                   </div>
                 )}
+
+                {/* Fechamento do ano abaixo do mínimo — cobrança da diferença */}
+                {pc.cobrancaMinimo && (() => {
+                  const recebido = pc.calendario.filter(e => e.status === 'entregue').reduce((soma, e) => soma + e.galoes, 0);
+                  const faltou = pc.galoesMinimo - recebido;
+                  const pago = pc.cobrancaMinimo.status === 'Pago';
+                  return (
+                    <div className="px-5 py-4 bg-amber-50 border-b border-amber-200 flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        <div className="p-2 rounded-lg bg-amber-100 shrink-0">
+                          <AlertTriangle className="size-4 text-amber-700" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-gray-900">O mínimo de compra do ano não foi atingido</p>
+                          <p className="text-xs text-gray-600 mt-0.5">
+                            Você recebeu {recebido} dos {pc.galoesMinimo} galões mínimos. Como prevê o contrato, os {faltou} galões que faltaram
+                            são cobrados ao preço contratado: {formatCurrency(pc.cobrancaMinimo.amount)}
+                            {pago ? ', já pago.' : `, com vencimento em ${pc.cobrancaMinimo.date}.`}
+                          </p>
+                        </div>
+                      </div>
+                      {!pago && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); toast.success('Download do boleto iniciado.'); }}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#500d5b] hover:bg-[#3d0a45] text-white text-sm font-semibold rounded-lg shadow-lg shadow-[#500d5b]/20 transition-colors shrink-0"
+                        >
+                          <Download className="size-4" />
+                          Baixar Boleto
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Produtos Químicos Contratados */}
                 <div className="p-5 bg-white border-b border-gray-200">
@@ -398,44 +436,74 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
           <div className="p-5 bg-white border-b border-gray-200">
             <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">Resumo Financeiro do Contrato</h4>
 
-            {contract.isProCare && contract.procare ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+            {contract.isProCare && contract.procare ? (() => {
+              const pc = contract.procare;
+              // Uma alteração permanente vira o novo padrão das remessas seguintes.
+              const padraoAtual = [...pc.calendario].reverse().find(e => e.tipoAlteracao === 'permanente')?.galoes ?? pc.galoesPadrao;
+              const entregues = pc.calendario.filter(e => e.status === 'entregue');
+              const galoesEnviados = entregues.reduce((soma, e) => soma + e.galoes, 0);
+              const valorEnviado = entregues.reduce((soma, e) => soma + e.valorEntrega, 0);
+              const diferencaEstimado = valorEnviado - pc.valorContrato;
+              return (
+              <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2 mb-2">
                     <Package className="size-3.5 text-gray-400" />
-                    <p className="text-[11px] text-gray-400 font-semibold uppercase">Volume contratado</p>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Volume estimado</p>
                   </div>
-                  <p className="text-sm font-semibold text-gray-900">{contract.procare.galoesAno} galões/ano</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    {contract.procare.calendario.some(e => e.galoesAnteriores !== undefined)
-                      ? '4 entregas · quantidade pode variar por entrega'
-                      : `4 entregas de ${contract.procare.galoesAno / 4} galões`}
-                  </p>
+                  <p className="text-sm font-semibold text-gray-900">{pc.galoesAno} galões/ano</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">Padrão de {padraoAtual} galões por remessa</p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2 mb-2">
                     <Gauge className="size-3.5 text-gray-400" />
-                    <p className="text-[11px] text-gray-400 font-semibold uppercase">Mínimo contratual</p>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Mínimo contratual</p>
                   </div>
-                  <p className="text-sm font-semibold text-gray-900">{contract.procare.galoesMinimo} galões/ano</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">85% do volume total</p>
+                  <p className="text-sm font-semibold text-gray-900">{pc.galoesMinimo} galões/ano</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">85% do volume estimado</p>
                 </div>
 
-                <div className="p-3 rounded-lg border-2 shadow-sm" style={{ borderColor: '#0057e5', backgroundColor: 'white' }}>
+                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2 mb-2">
-                    <DollarSign className="size-3.5" style={{ color: '#0057e5' }} />
-                    <p className="text-[11px] font-semibold uppercase" style={{ color: '#0057e5' }}>Valor do contrato</p>
+                    <DollarSign className="size-3.5 text-gray-400" />
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Valor estimado no ano</p>
                   </div>
-                  <p className="text-lg font-semibold" style={{ color: '#0057e5' }}>
-                    {formatCurrency(contract.procare.valorContrato)}<span className="text-xs font-normal text-gray-400">/ano</span>
-                  </p>
+                  <p className="text-sm font-semibold text-gray-900">{formatCurrency(pc.valorContrato)}</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">Média de {formatCurrency(pc.mediaMensal)}/mês</p>
+                </div>
+
+                <div className="p-3 rounded-lg border-2 bg-white" style={{ borderColor: '#0057e5' }}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Truck className="size-3.5" style={{ color: '#0057e5' }} />
+                    <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#0057e5' }}>Valor total enviado</p>
+                  </div>
+                  <p className="text-sm font-semibold" style={{ color: '#0057e5' }}>{formatCurrency(valorEnviado)}</p>
                   <p className="text-[11px] text-gray-400 mt-0.5">
-                    Média de {formatCurrency(contract.procare.mediaMensal)}/mês
+                    {galoesEnviados} galões enviados
+                    {diferencaEstimado > 0 && ` · ${formatCurrency(diferencaEstimado)} acima do estimado`}
+                    {diferencaEstimado < 0 && ` · ${formatCurrency(-diferencaEstimado)} abaixo do estimado`}
                   </p>
                 </div>
+
+                {pc.cobrancaMinimo && (
+                  <div className="p-3 rounded-lg border border-amber-200 bg-amber-50">
+                    <div className="flex items-center gap-2 mb-2">
+                      <AlertTriangle className="size-3.5 text-amber-700" />
+                      <p className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Diferença do mínimo</p>
+                    </div>
+                    <p className="text-sm font-semibold text-gray-900">{formatCurrency(pc.cobrancaMinimo.amount)}</p>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      {pc.galoesMinimo - galoesEnviados} galões abaixo do mínimo
+                    </p>
+                  </div>
+                )}
               </div>
-            ) : (
+              <ConsumoAnoProCare procare={pc} />
+              </div>
+              );
+            })() : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
                   <div className="flex items-center gap-2 mb-2">
@@ -598,7 +666,7 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                               {entrega.foraDaRota ? 'Primeira remessa · Fora da rota' : `Remessa #${entrega.numero}`}
                             </span>
                             <span className="text-xs text-gray-400">· {formatCurrency(entrega.valorEntrega)} · {entrega.galoes} galões</span>
-                            {entrega.galoesAnteriores !== undefined && <QuantidadeAlteradaTag />}
+                            {entrega.galoesAnteriores !== undefined && <QuantidadeAlteradaTag tipo={entrega.tipoAlteracao} />}
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={`text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider ${
@@ -624,8 +692,15 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                               valorAntes={entrega.galoesAnteriores * (entrega.valorEntrega / entrega.galoes)}
                               valorDepois={entrega.valorEntrega}
                               boletos={entrega.boletos.length || boletosPorRemessa}
+                              tipo={entrega.tipoAlteracao}
+                              galoesPadrao={contract.procare!.galoesPadrao}
                             />
                           </div>
+                        )}
+                        {isOpen && entrega.foraDaRota && (
+                          <p className="px-4 py-3 text-xs text-gray-500 border-t border-gray-100">
+                            {TEXTO_ESTOQUE_SEGURANCA}
+                          </p>
                         )}
                         {isOpen && aFaturar && (
                           <p className="px-4 py-3 text-xs text-gray-500 border-t border-gray-100">
@@ -672,6 +747,39 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                       </div>
                     );
                   })}
+                  {contract.procare.cobrancaMinimo && (() => {
+                    const cobranca = contract.procare.cobrancaMinimo;
+                    const colors = getPaymentStatusColor(cobranca.status);
+                    return (
+                      <div className="rounded-lg border border-amber-200 overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" style={{ backgroundColor: colors.bg }}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <AlertTriangle className="size-3.5 text-amber-600 shrink-0" />
+                            <span className="text-sm font-semibold text-gray-900">Diferença do mínimo anual</span>
+                            <span className="text-xs text-gray-400">· Vencimento {cobranca.date}</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-sm font-semibold text-gray-900">{formatCurrency(cobranca.amount)}</span>
+                            <span
+                              className="text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider"
+                              style={{ backgroundColor: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}
+                            >
+                              {cobranca.status}
+                            </span>
+                            {cobranca.status === 'Pendente' && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); toast.success('Download do boleto iniciado.'); }}
+                                className="flex items-center gap-1 text-[11px] font-semibold text-[#0d99ff] hover:underline"
+                              >
+                                <Download className="size-3" />
+                                Boleto
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
                 <div className="text-center py-8 rounded-lg border-2 border-dashed border-gray-100">
@@ -750,7 +858,7 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                             Entrega prevista: {order.expectedDate}
                             {contract.isProCare && ` · ${totalAtual} galões`}
                           </span>
-                          {alterado && <QuantidadeAlteradaTag />}
+                          {alterado && <QuantidadeAlteradaTag tipo={order.tipoAlteracao} />}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className={cn('text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider', ORDER_STATUS_BADGE[order.status] ?? 'bg-gray-100 text-gray-500 border border-gray-200')}>
@@ -761,8 +869,16 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                       </button>
                       {isOpen && (
                         <div className="px-4 py-3 border-t border-gray-100">
+                          {contract.isProCare && order.type === 'out_of_route' && (
+                            <p className="text-xs text-gray-500 mb-3">{TEXTO_ESTOQUE_SEGURANCA}</p>
+                          )}
                           <TabelaAntesAgora
-                            titulo={alterado ? 'A quantidade desta remessa mudou.' : undefined}
+                            titulo={alterado
+                              ? descreverAlteracao(
+                                  order.tipoAlteracao,
+                                  contract.isProCare && contract.procare ? formatarQuantidade(contract.procare.galoesPadrao) : undefined,
+                                )
+                              : undefined}
                             linhas={[
                               ...order.items.map((item) => ({
                                 label: item.name,

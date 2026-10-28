@@ -65,6 +65,14 @@ export interface IncludedProduct {
   icon?: string;
 }
 
+/**
+ * Como uma alteração de quantidade vale ao longo do contrato:
+ * - 'pontual': só naquela remessa; as seguintes voltam ao padrão.
+ * - 'permanente': vira o novo padrão daquela remessa em diante.
+ * Nenhuma das duas muda o contrato assinado (não gera aditivo).
+ */
+export type TipoAlteracao = 'pontual' | 'permanente';
+
 export interface ShipmentOrderItem {
   name: string;
   quantity: number;
@@ -81,6 +89,8 @@ export interface ShipmentOrder {
   items: ShipmentOrderItem[];
   /** Quantidade total anterior, quando a quantidade da remessa foi alterada */
   previousTotalQuantity?: number;
+  /** Se a alteração vale só para esta remessa ou para as próximas */
+  tipoAlteracao?: TipoAlteracao;
 }
 
 export interface PartnershipPlan {
@@ -119,12 +129,18 @@ export interface ProCareEntrega {
   foraDaRota?: boolean;
   /** Galões previstos antes da alteração de quantidade */
   galoesAnteriores?: number;
+  /** Se a alteração vale só para esta remessa ou para as próximas */
+  tipoAlteracao?: TipoAlteracao;
 }
 
 export interface ProCareData {
   quimicos: ProCareQuimico[];
+  /** Volume estimado para o ano — não é uma quantidade fixa de compra */
   galoesAno: number;
+  /** Compromisso mínimo de compra no ano (85% do estimado) */
   galoesMinimo: number;
+  /** Quantidade padrão de cada remessa na rota, definida na contratação */
+  galoesPadrao: number;
   valorContrato: number;
   mediaMensal: number;
   vacasLactacao: number;
@@ -136,6 +152,11 @@ export interface ProCareData {
     previsaoEntrega: string;
   };
   calendario: ProCareEntrega[];
+  /**
+   * Boleto da diferença quando o ano do contrato fecha abaixo do mínimo:
+   * os galões que faltaram para o mínimo são cobrados ao preço contratado.
+   */
+  cobrancaMinimo?: Payment;
 }
 
 export interface Contract {
@@ -363,16 +384,16 @@ export const mockContracts: Contract[] = [
     },
     billing: {
       financialStatus: 'Adimplente',
-      lastBillingDate: '12/02/2025',
-      nextBillingDate: '12/05/2025',
+      lastBillingDate: '12/06/2025',
+      nextBillingDate: '12/07/2025',
       frequency: 'Trimestral',
       paymentMethod: 'Boleto',
     },
     paymentHistory: [
       { id: 'pc-p1', date: '12/11/2024', amount: 10800, status: 'Pago' },
-      { id: 'pc-p2', date: '12/02/2025', amount: 10800, status: 'Pago' },
-      { id: 'pc-p3', date: '12/05/2025', amount: 10800, status: 'Pago' },
-      { id: 'pc-p4', date: '12/08/2025', amount: 10800, status: 'Pago' },
+      { id: 'pc-p2', date: '12/02/2025', amount: 13500, status: 'Pago' },
+      { id: 'pc-p3', date: '12/05/2025', amount: 16200, status: 'Pago' },
+      { id: 'pc-p4', date: '12/08/2025', amount: 16200, status: 'Pendente' },
     ],
     shipmentOrders: [
       {
@@ -404,33 +425,35 @@ export const mockContracts: Contract[] = [
         status: 'entregue',
         expectedDate: '12/02/2025',
         items: [
-          { name: 'Rumi Pro Care DCA 50 L', quantity: 4 },
-          { name: 'Rumi Pro Care DCB 50 L', quantity: 4 },
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 5, previousQuantity: 4 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 5, previousQuantity: 4 },
         ],
+        previousTotalQuantity: 8,
+        tipoAlteracao: 'pontual',
       },
       {
         id: 'pc-so3',
         type: 'recurrence',
         orderTypeLabel: 'Remessa #3',
-        status: 'em_separacao',
+        status: 'entregue',
         expectedDate: '12/05/2025',
         items: [
-          { name: 'Rumi Pro Care DCA 50 L', quantity: 3, previousQuantity: 4 },
-          { name: 'Rumi Pro Care DCB 50 L', quantity: 3, previousQuantity: 4 },
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 6, previousQuantity: 4 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 6, previousQuantity: 4 },
         ],
         previousTotalQuantity: 8,
+        tipoAlteracao: 'permanente',
       },
       {
         id: 'pc-so4',
         type: 'recurrence',
         orderTypeLabel: 'Remessa #4',
-        status: 'aguardando',
+        status: 'em_separacao',
         expectedDate: '12/08/2025',
         items: [
-          { name: 'Rumi Pro Care DCA 50 L', quantity: 5, previousQuantity: 4 },
-          { name: 'Rumi Pro Care DCB 50 L', quantity: 5, previousQuantity: 4 },
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 6 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 6 },
         ],
-        previousTotalQuantity: 8,
       },
     ],
     agreementTerm: {
@@ -464,15 +487,16 @@ export const mockContracts: Contract[] = [
       ],
       galoesAno: 32,
       galoesMinimo: 27,
+      galoesPadrao: 8,
       valorContrato: 43200,
       mediaMensal: 3600,
       vacasLactacao: 180,
       ordenhasPorDia: 2,
       rota: {
         nome: 'Triângulo Sul — MG',
-        proximaSaida: '10/05/2025',
-        dataCorte: '03/05/2025',
-        previsaoEntrega: '12/05/2025',
+        proximaSaida: '10/08/2025',
+        dataCorte: '03/08/2025',
+        previsaoEntrega: '12/08/2025',
       },
       calendario: [
         {
@@ -509,13 +533,15 @@ export const mockContracts: Contract[] = [
           numero: 2,
           saida: '10/02/2025',
           previsaoEntrega: '12/02/2025',
-          galoes: 8,
-          valorEntrega: 10800,
+          galoes: 10,
+          galoesAnteriores: 8,
+          tipoAlteracao: 'pontual',
+          valorEntrega: 13500,
           status: 'entregue',
           boletos: [
-            { id: 'b2-1', date: '12/03/2025', amount: 3600, status: 'Pago' },
-            { id: 'b2-2', date: '12/04/2025', amount: 3600, status: 'Pago' },
-            { id: 'b2-3', date: '12/05/2025', amount: 3600, status: 'Pago' },
+            { id: 'b2-1', date: '12/03/2025', amount: 4500, status: 'Pago' },
+            { id: 'b2-2', date: '12/04/2025', amount: 4500, status: 'Pago' },
+            { id: 'b2-3', date: '12/05/2025', amount: 4500, status: 'Pago' },
           ],
         },
         {
@@ -523,24 +549,247 @@ export const mockContracts: Contract[] = [
           numero: 3,
           saida: '10/05/2025',
           previsaoEntrega: '12/05/2025',
-          galoes: 6,
+          galoes: 12,
           galoesAnteriores: 8,
-          valorEntrega: 8100,
-          status: 'programada',
-          boletos: [],
+          tipoAlteracao: 'permanente',
+          valorEntrega: 16200,
+          status: 'entregue',
+          boletos: [
+            { id: 'b3-1', date: '12/06/2025', amount: 5400, status: 'Pago' },
+            { id: 'b3-2', date: '12/07/2025', amount: 5400, status: 'Pendente' },
+            { id: 'b3-3', date: '12/08/2025', amount: 5400, status: 'Pendente' },
+          ],
         },
         {
           id: 'e4',
           numero: 4,
           saida: '10/08/2025',
           previsaoEntrega: '12/08/2025',
-          galoes: 10,
-          galoesAnteriores: 8,
-          valorEntrega: 13500,
+          galoes: 12,
+          valorEntrega: 16200,
           status: 'programada',
           boletos: [],
         },
       ],
+    },
+  },
+  {
+    id: '6',
+    identifier: 'CTR-2024-087',
+    status: 'Encerrado',
+    clientName: 'Fazenda Santa Rita',
+    planName: 'Pro Care',
+    productName: 'Pro Care',
+    startDate: '01/09/2024',
+    endDate: '31/08/2025',
+    summary: 'Fornecimento trimestral de desinfetantes de pós-dip (Rumi Pro Care DCA/DCB) para 220 vacas em lactação, com 2 ordenhas/dia. O ano do contrato terminou abaixo do mínimo de compra.',
+    pdfUrl: '#',
+    isProCare: true,
+    customer: {
+      companyName: 'Santa Rita Agropecuária Ltda',
+      tradeName: 'Fazenda Santa Rita',
+      document: '56.789.012/0001-34',
+    },
+    values: {
+      currentValue: 54000.00,
+      finalValue: 54000.00,
+    },
+    billing: {
+      financialStatus: 'Adimplente',
+      lastBillingDate: '12/09/2025',
+      nextBillingDate: '30/09/2025',
+      frequency: 'Trimestral',
+      paymentMethod: 'Boleto',
+    },
+    paymentHistory: [
+      { id: 'sr-p0', date: '03/09/2024', amount: 5400, status: 'Pago' },
+      { id: 'sr-p1', date: '10/09/2024', amount: 10800, status: 'Pago' },
+      { id: 'sr-p2', date: '12/12/2024', amount: 8100, status: 'Pago' },
+      { id: 'sr-p3', date: '12/03/2025', amount: 8100, status: 'Pago' },
+      { id: 'sr-p4', date: '12/06/2025', amount: 8100, status: 'Pago' },
+      { id: 'sr-p5', date: '30/09/2025', amount: 5400, status: 'Pendente' },
+    ],
+    shipmentOrders: [
+      {
+        id: 'sr-so0',
+        type: 'out_of_route',
+        orderTypeLabel: 'Primeira remessa · Fora da rota',
+        status: 'entregue',
+        expectedDate: '03/09/2024',
+        items: [
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 2 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 2 },
+        ],
+      },
+      {
+        id: 'sr-so1',
+        type: 'recurrence',
+        orderTypeLabel: 'Remessa #1',
+        status: 'entregue',
+        expectedDate: '10/09/2024',
+        items: [
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 4, previousQuantity: 5 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 4, previousQuantity: 5 },
+        ],
+        previousTotalQuantity: 10,
+        tipoAlteracao: 'pontual',
+      },
+      {
+        id: 'sr-so2',
+        type: 'recurrence',
+        orderTypeLabel: 'Remessa #2',
+        status: 'entregue',
+        expectedDate: '12/12/2024',
+        items: [
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 3, previousQuantity: 5 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 3, previousQuantity: 5 },
+        ],
+        previousTotalQuantity: 10,
+        tipoAlteracao: 'permanente',
+      },
+      {
+        id: 'sr-so3',
+        type: 'recurrence',
+        orderTypeLabel: 'Remessa #3',
+        status: 'entregue',
+        expectedDate: '12/03/2025',
+        items: [
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 3 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 3 },
+        ],
+      },
+      {
+        id: 'sr-so4',
+        type: 'recurrence',
+        orderTypeLabel: 'Remessa #4',
+        status: 'entregue',
+        expectedDate: '12/06/2025',
+        items: [
+          { name: 'Rumi Pro Care DCA 50 L', quantity: 3 },
+          { name: 'Rumi Pro Care DCB 50 L', quantity: 3 },
+        ],
+      },
+    ],
+    agreementTerm: {
+      hasAdhesionTerm: true,
+      termDate: '01/09/2024',
+      terms: [
+        { id: 'ta6-v1', version: '2024-09', termDate: '01/09/2024', status: 'accepted', acceptedAt: '01/09/2024' },
+      ],
+    },
+    farms: [
+      { id: 'f6', name: 'Fazenda Santa Rita', location: 'Lavras/MG', area: '410 ha', status: 'Inativo', activationDate: '01/09/2024' },
+    ],
+    procare: {
+      quimicos: [
+        {
+          codigo: 'PRD00433',
+          nome: 'Rumi Pro Care DCA 50 L',
+          formulacao: 'Dióxido de cloro — Base',
+          mlVacaOrdenha: 5,
+          precoLitro: 27.00,
+          volumeEmbalagem: 50,
+        },
+        {
+          codigo: 'PRD00434',
+          nome: 'Rumi Pro Care DCB 50 L',
+          formulacao: 'Dióxido de cloro — Ativador',
+          mlVacaOrdenha: 5,
+          precoLitro: 27.00,
+          volumeEmbalagem: 50,
+        },
+      ],
+      galoesAno: 40,
+      galoesMinimo: 34,
+      galoesPadrao: 10,
+      valorContrato: 54000,
+      mediaMensal: 4500,
+      vacasLactacao: 220,
+      ordenhasPorDia: 2,
+      rota: {
+        nome: 'Sul de Minas — MG',
+        proximaSaida: '—',
+        dataCorte: '—',
+        previsaoEntrega: '—',
+      },
+      calendario: [
+        {
+          id: 'sr-e0',
+          numero: 0,
+          saida: '01/09/2024',
+          previsaoEntrega: '03/09/2024',
+          galoes: 4,
+          valorEntrega: 5400,
+          status: 'entregue', foraDaRota: true,
+          boletos: [
+            { id: 'sr-b0-1', date: '03/10/2024', amount: 1800, status: 'Pago' },
+            { id: 'sr-b0-2', date: '03/11/2024', amount: 1800, status: 'Pago' },
+            { id: 'sr-b0-3', date: '03/12/2024', amount: 1800, status: 'Pago' },
+          ],
+        },
+        {
+          id: 'sr-e1',
+          numero: 1,
+          saida: '08/09/2024',
+          previsaoEntrega: '10/09/2024',
+          galoes: 8,
+          galoesAnteriores: 10,
+          tipoAlteracao: 'pontual',
+          valorEntrega: 10800,
+          status: 'entregue',
+          boletos: [
+            { id: 'sr-b1-1', date: '10/10/2024', amount: 3600, status: 'Pago' },
+            { id: 'sr-b1-2', date: '10/11/2024', amount: 3600, status: 'Pago' },
+            { id: 'sr-b1-3', date: '10/12/2024', amount: 3600, status: 'Pago' },
+          ],
+        },
+        {
+          id: 'sr-e2',
+          numero: 2,
+          saida: '10/12/2024',
+          previsaoEntrega: '12/12/2024',
+          galoes: 6,
+          galoesAnteriores: 10,
+          tipoAlteracao: 'permanente',
+          valorEntrega: 8100,
+          status: 'entregue',
+          boletos: [
+            { id: 'sr-b2-1', date: '12/01/2025', amount: 2700, status: 'Pago' },
+            { id: 'sr-b2-2', date: '12/02/2025', amount: 2700, status: 'Pago' },
+            { id: 'sr-b2-3', date: '12/03/2025', amount: 2700, status: 'Pago' },
+          ],
+        },
+        {
+          id: 'sr-e3',
+          numero: 3,
+          saida: '10/03/2025',
+          previsaoEntrega: '12/03/2025',
+          galoes: 6,
+          valorEntrega: 8100,
+          status: 'entregue',
+          boletos: [
+            { id: 'sr-b3-1', date: '12/04/2025', amount: 2700, status: 'Pago' },
+            { id: 'sr-b3-2', date: '12/05/2025', amount: 2700, status: 'Pago' },
+            { id: 'sr-b3-3', date: '12/06/2025', amount: 2700, status: 'Pago' },
+          ],
+        },
+        {
+          id: 'sr-e4',
+          numero: 4,
+          saida: '10/06/2025',
+          previsaoEntrega: '12/06/2025',
+          galoes: 6,
+          valorEntrega: 8100,
+          status: 'entregue',
+          boletos: [
+            { id: 'sr-b4-1', date: '12/07/2025', amount: 2700, status: 'Pago' },
+            { id: 'sr-b4-2', date: '12/08/2025', amount: 2700, status: 'Pago' },
+            { id: 'sr-b4-3', date: '12/09/2025', amount: 2700, status: 'Pago' },
+          ],
+        },
+      ],
+      // Ano fechou com 30 galões recebidos para um mínimo de 34: faltaram 4 galões.
+      cobrancaMinimo: { id: 'sr-minimo', date: '30/09/2025', amount: 5400, status: 'Pendente' },
     },
   },
   {

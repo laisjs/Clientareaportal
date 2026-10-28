@@ -10,14 +10,15 @@ import {
   MapPin,
   Download,
   ChevronUp,
-  Truck
+  Truck,
+  AlertTriangle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../components/ui/utils';
 import { ProductIcon } from '../components/ProductIcon';
 import { QuantidadeAlteradaTag } from '../components/QuantidadeAlteradaTag';
 import { AlteracaoQuantidadeTabela } from '../components/AlteracaoQuantidadeTabela';
-import { mockContracts, type Payment as ContractPayment, type ProCareEntrega } from '../../data/contracts';
+import { mockContracts, type Contract, type Payment as ContractPayment, type ProCareEntrega, type TipoAlteracao } from '../../data/contracts';
 
 interface Payment {
   id: string;
@@ -33,7 +34,7 @@ interface Payment {
   productName: string; // Nome do produto para mapear o ícone
   recurrenceHint?: string; // Linha de apoio da recorrência (padrão: "Cobrança Automática")
   referenceHint?: string; // Linha de apoio da referência (padrão: o produto)
-  alteracaoQuantidade?: { galoesAntes: number; galoesDepois: number; valorAntes: number; valorDepois: number; boletos: number };
+  alteracaoQuantidade?: { galoesAntes: number; galoesDepois: number; valorAntes: number; valorDepois: number; boletos: number; tipo?: TipoAlteracao; galoesPadrao?: number };
 }
 
 const mockPayments: Payment[] = [
@@ -282,7 +283,7 @@ const mockPaymentsOnFarm: Payment[] = [
 // Pro Care não tem mensalidade: cada remessa trimestral é faturada em um boleto
 // por mês coberto, o 1º vencendo 30 dias após a entrega. Os boletos vêm do
 // calendário de entregas do contrato, o mesmo exibido em Meus Contratos.
-const contratoProCare = mockContracts.find((c) => c.isProCare && c.procare);
+const contratosProCare = mockContracts.filter((c) => c.isProCare && c.procare);
 
 const PROCARE_STATUS: Record<ContractPayment['status'], Payment['status']> = {
   Pago: 'PAGO',
@@ -301,7 +302,7 @@ function somarMeses(data: string, meses: number) {
   return nova.toLocaleDateString('pt-BR');
 }
 
-function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRemessa: number): Payment[] {
+function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRemessa: number, galoesPadrao: number): Payment[] {
   // Remessa ainda não entregue: os boletos são previstos (1º vence 30 dias após a entrega, um por mês).
   const previstos = entrega.boletos.length === 0;
   const boletos = previstos
@@ -321,6 +322,8 @@ function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRe
         valorAntes: entrega.galoesAnteriores * valorPorGalao,
         valorDepois: entrega.valorEntrega,
         boletos: boletosPorRemessa,
+        tipo: entrega.tipoAlteracao,
+        galoesPadrao,
       }
     : undefined;
 
@@ -387,7 +390,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
             <span className="text-gray-200">|</span>
             <div className="flex flex-col items-start gap-1 text-gray-500">
               <span className="text-xs font-medium">{payment.description}</span>
-              {payment.alteracaoQuantidade && <QuantidadeAlteradaTag />}
+              {payment.alteracaoQuantidade && <QuantidadeAlteradaTag tipo={payment.alteracaoQuantidade.tipo} />}
             </div>
           </div>
 
@@ -644,7 +647,26 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
   );
 }
 
-function ProCarePaymentSection({ defaultExpanded = false }: { defaultExpanded?: boolean }) {
+// Boleto da diferença do mínimo anual, no mesmo formato dos boletos das remessas.
+function boletoDiferencaMinimo(cobranca: ContractPayment, galoesFaltantes: number, fazenda: string): Payment {
+  return {
+    id: cobranca.id,
+    date: cobranca.date,
+    description: `Diferença do mínimo anual · ${galoesFaltantes} galões`,
+    amount: cobranca.amount,
+    status: PROCARE_STATUS[cobranca.status],
+    paymentMethod: 'Boleto Bancário',
+    cardLastDigits: '',
+    recurrence: 'Cobrança única',
+    recurrenceHint: 'Fechamento do ano do contrato',
+    reference: 'Mínimo de compra não atingido',
+    referenceHint: `Galões que faltaram para o mínimo, ao preço contratado · ${fazenda}`,
+    product: 'Pro Care',
+    productName: 'Pro Care',
+  };
+}
+
+function ProCarePaymentSection({ contrato, defaultExpanded = false }: { contrato: Contract; defaultExpanded?: boolean }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [visibleCount, setVisibleCount] = useState(2);
 
@@ -652,14 +674,16 @@ function ProCarePaymentSection({ defaultExpanded = false }: { defaultExpanded?: 
     setIsExpanded(defaultExpanded);
   }, [defaultExpanded]);
 
-  if (!contratoProCare?.procare) return null;
-  const pc = contratoProCare.procare;
-  const fazenda = contratoProCare.clientName;
+  if (!contrato.procare) return null;
+  const pc = contrato.procare;
+  const fazenda = contrato.clientName;
+  const encerrado = contrato.status === 'Encerrado';
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
-  const todosBoletos = pc.calendario.flatMap((e) => e.boletos);
+  const galoesRecebidos = pc.calendario.filter((e) => e.status === 'entregue').reduce((soma, e) => soma + e.galoes, 0);
+  const todosBoletos = [...pc.calendario.flatMap((e) => e.boletos), ...(pc.cobrancaMinimo ? [pc.cobrancaMinimo] : [])];
   const pendentes = todosBoletos.filter((b) => b.status !== 'Pago');
   const proximoVencimento = [...pendentes].sort((a, b) => dataParaNumero(a.date) - dataParaNumero(b.date))[0];
   const boletosPorRemessa = pc.calendario.find((e) => e.boletos.length > 0)?.boletos.length ?? 3;
@@ -683,6 +707,11 @@ function ProCarePaymentSection({ defaultExpanded = false }: { defaultExpanded?: 
             <ProductIcon productName="Pro Care" size="sm" />
             <h2 className="text-sm font-semibold text-gray-900">Pro Care</h2>
             <span className="text-xs text-gray-400 hidden sm:inline">· {fazenda}</span>
+            {encerrado && (
+              <span className="px-2 py-0.5 bg-gray-100 border border-gray-200 rounded-md text-[9px] font-bold text-gray-500 uppercase">
+                Contrato encerrado
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-4">
@@ -724,9 +753,21 @@ function ProCarePaymentSection({ defaultExpanded = false }: { defaultExpanded?: 
               <div className="px-4 pb-4 pt-2 border-t border-gray-100 bg-gray-50/30">
                 {/* Boletos agrupados por remessa */}
                 <div className="space-y-3 pt-3">
+                  {pc.cobrancaMinimo && (
+                    <div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
+                        <AlertTriangle className="size-3.5 text-amber-600 shrink-0" />
+                        <span className="text-xs font-semibold text-gray-700">Fechamento do ano</span>
+                        <span className="text-xs text-gray-400">
+                          · {galoesRecebidos} de {pc.galoesMinimo} galões mínimos recebidos
+                        </span>
+                      </div>
+                      <PaymentRow payment={boletoDiferencaMinimo(pc.cobrancaMinimo, pc.galoesMinimo - galoesRecebidos, fazenda)} />
+                    </div>
+                  )}
                   {visiveis.map((entrega) => {
                     const programada = entrega.status === 'programada';
-                    const boletos = boletosDaRemessa(entrega, fazenda, boletosPorRemessa);
+                    const boletos = boletosDaRemessa(entrega, fazenda, boletosPorRemessa, pc.galoesPadrao);
                     return (
                       <div key={entrega.id}>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
@@ -885,7 +926,9 @@ export function PaymentsPage() {
         />
 
         {/* PRO CARE Section */}
-        <ProCarePaymentSection />
+        {contratosProCare.map((contrato) => (
+          <ProCarePaymentSection key={contrato.id} contrato={contrato} />
+        ))}
       </main>
     </div>
   );
