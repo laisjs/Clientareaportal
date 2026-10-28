@@ -32,6 +32,8 @@ import {
   FlaskConical,
   Gauge,
   ArrowRight,
+  Milk,
+  Repeat,
 } from 'lucide-react';
 import { cn } from './ui/utils';
 import { toast } from 'sonner';
@@ -292,15 +294,14 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                       </div>
                     ))}
                   </div>
-                  <div className="mt-3 flex items-center gap-4 px-3 py-2 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Vacas em lactação</span>
-                      <span className="text-sm font-semibold text-gray-900">{pc.vacasLactacao}</span>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-gray-50/50">
+                      <Milk className="size-3.5 text-[#0d99ff]" />
+                      <span className="text-sm font-medium text-gray-900">{pc.vacasLactacao} vacas em lactação</span>
                     </div>
-                    <div className="w-px h-4 bg-gray-200" />
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Ordenhas/dia</span>
-                      <span className="text-sm font-semibold text-gray-900">{pc.ordenhasPorDia}</span>
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-gray-50/50">
+                      <Repeat className="size-3.5 text-[#0d99ff]" />
+                      <span className="text-sm font-medium text-gray-900">{pc.ordenhasPorDia} ordenhas por dia</span>
                     </div>
                   </div>
                 </div>
@@ -447,17 +448,17 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
               return (
               <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50">
-                  <div className="flex items-center gap-2 mb-2">
+                <div className="px-3 py-2.5 rounded-lg border border-gray-100 bg-gray-50">
+                  <div className="flex items-center gap-2 mb-1">
                     <Package className="size-3.5 text-gray-400" />
                     <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Volume estimado</p>
                   </div>
                   <p className="text-sm font-semibold text-gray-900">{pc.galoesAno} galões/ano</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">Padrão de {padraoAtual} galões por remessa</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">{padraoAtual} galões por remessa</p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50">
-                  <div className="flex items-center gap-2 mb-2">
+                <div className="px-3 py-2.5 rounded-lg border border-gray-100 bg-gray-50">
+                  <div className="flex items-center gap-2 mb-1">
                     <Gauge className="size-3.5 text-gray-400" />
                     <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Mínimo contratual</p>
                   </div>
@@ -465,37 +466,37 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                   <p className="text-[11px] text-gray-400 mt-0.5">85% do volume estimado</p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-gray-100 bg-gray-50">
-                  <div className="flex items-center gap-2 mb-2">
+                <div className="px-3 py-2.5 rounded-lg border border-gray-100 bg-gray-50">
+                  <div className="flex items-center gap-2 mb-1">
                     <DollarSign className="size-3.5 text-gray-400" />
-                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Valor estimado no ano</p>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Valor estimado</p>
                   </div>
-                  <p className="text-sm font-semibold text-gray-900">{formatCurrency(pc.valorContrato)}</p>
+                  <p className="text-sm font-semibold text-gray-900">{formatCurrency(pc.valorContrato)}<span className="text-xs font-normal text-gray-400">/ano</span></p>
                   <p className="text-[11px] text-gray-400 mt-0.5">Média de {formatCurrency(pc.mediaMensal)}/mês</p>
                 </div>
 
-                <div className="p-3 rounded-lg border-2 bg-white" style={{ borderColor: '#0057e5' }}>
-                  <div className="flex items-center gap-2 mb-2">
+                <div className="px-3 py-2.5 rounded-lg border-2 bg-white" style={{ borderColor: '#0057e5' }}>
+                  <div className="flex items-center gap-2 mb-1">
                     <Truck className="size-3.5" style={{ color: '#0057e5' }} />
-                    <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#0057e5' }}>Valor total enviado</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#0057e5' }}>Total enviado</p>
                   </div>
                   <p className="text-sm font-semibold" style={{ color: '#0057e5' }}>{formatCurrency(valorEnviado)}</p>
                   <p className="text-[11px] text-gray-400 mt-0.5">
-                    {galoesEnviados} galões enviados
-                    {diferencaEstimado > 0 && ` · ${formatCurrency(diferencaEstimado)} acima do estimado`}
-                    {diferencaEstimado < 0 && ` · ${formatCurrency(-diferencaEstimado)} abaixo do estimado`}
+                    {galoesEnviados} galões
+                    {diferencaEstimado > 0 && ` · ${formatCurrency(diferencaEstimado)} acima`}
+                    {diferencaEstimado < 0 && ` · ${formatCurrency(-diferencaEstimado)} abaixo`}
                   </p>
                 </div>
 
                 {pc.cobrancaMinimo && (
-                  <div className="p-3 rounded-lg border border-amber-200 bg-amber-50">
-                    <div className="flex items-center gap-2 mb-2">
+                  <div className="px-3 py-2.5 rounded-lg border border-amber-200 bg-amber-50">
+                    <div className="flex items-center gap-2 mb-1">
                       <AlertTriangle className="size-3.5 text-amber-700" />
                       <p className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Diferença do mínimo</p>
                     </div>
                     <p className="text-sm font-semibold text-gray-900">{formatCurrency(pc.cobrancaMinimo.amount)}</p>
                     <p className="text-[11px] text-gray-500 mt-0.5">
-                      {pc.galoesMinimo - galoesEnviados} galões abaixo do mínimo
+                      {pc.galoesMinimo - galoesEnviados} galões faltantes
                     </p>
                   </div>
                 )}
