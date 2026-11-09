@@ -1,9 +1,10 @@
 import { AlertTriangle } from 'lucide-react';
 import type { TipoAlteracao } from '../../data/contracts';
 
-const TAG_LABEL: Record<TipoAlteracao, string> = {
+// Alteração permanente mostra só "Quantidade alterada"; a explicação fica no texto da remessa.
+const TAG_LABEL: Record<TipoAlteracao, string | null> = {
   pontual: 'Só nesta remessa',
-  permanente: 'Novo padrão',
+  permanente: null,
 };
 
 interface QuantidadeAlteradaTagProps {
@@ -14,7 +15,7 @@ export function QuantidadeAlteradaTag({ tipo }: QuantidadeAlteradaTagProps) {
   return (
     <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider bg-amber-100 text-amber-700 border border-amber-200 shrink-0">
       <AlertTriangle className="size-3" />
-      Quantidade alterada{tipo && ` · ${TAG_LABEL[tipo]}`}
+      Quantidade alterada{tipo && TAG_LABEL[tipo] && ` · ${TAG_LABEL[tipo]}`}
     </span>
   );
 }
