@@ -504,6 +504,15 @@ Sub-componentes grandes devem ter arquivos próprios.
 - [PENDENTE] Renovação automática após 12 meses (reajuste por IPCA e recálculo do mínimo com base no ano anterior): não exige nova assinatura, mas deve gerar um aviso ao cliente. Fica para a fase da régua de comunicação — não implementar ainda.
 - [PENDENTE] Funcionalidade para o cliente ajustar a próxima remessa pelo portal (pontual ou permanente): discutida, ainda fora do escopo.
 
+### Regras de negócio Rumi Flow (contrato de químicos)
+
+- O Rumi Flow tem **dois contratos**: **insumos** (os dados do próprio `Contract`) e **químicos** (`Contract.quimicosRumiFlow`). Ao expandir a linha do Rumi Flow, o cliente vê as abas "Contrato insumos" e "Contrato químicos". Vale para Meus Contratos, Meus Pagamentos, Minhas Remessas e Meio de Pagamento, e **só** para o Rumi Flow.
+- O contrato de químicos segue o mesmo layout e as mesmas regras do Pro Care (volume estimado, mínimo de 85%, remessas trimestrais, galão de 50 L, alteração pontual ou permanente, um único contrato exibido). Os dois produtos são Alphacide 30K (base) e Activator, com preços por litro diferentes: por isso `ProCareEntrega` ganhou `itens` e `valorAnterior`.
+- `contratoQuimicosRumiFlow(contrato)` devolve o contrato de químicos no formato do Pro Care (`isProCare: true` só liga esse layout), para as telas reaproveitarem os mesmos componentes.
+- Cada contrato tem meio de pagamento e status financeiro próprios (inadimplência não cruza entre os dois).
+- **Rumi Flow e Pro Care não têm termo de aceite**: sem seção "Termos de Adesão", sem tag "Termo pendente" e fora do banner de termos pendentes (`agreementTerm: { hasAdhesionTerm: false }`).
+- [PENDENTE] Regras do backoffice ainda em aberto (cancelamento conjunto, bloqueio de remessa por inadimplência, renovação anual) não foram implementadas no portal.
+
 ### Decisões de design pendentes
 
 - Comportamento da sidebar em mobile (drawer? bottom nav? hamburguer?).
@@ -517,5 +526,6 @@ Sub-componentes grandes devem ter arquivos próprios.
 
 ## 12. Histórico de Atualizações
 
+- 2026-12-01: Rumi Flow com abas Contrato insumos / Contrato químicos em todas as telas.
 - 2026-10-28: Regras de negócio Pro Care (volume estimado, sem aditivo por consumo, alteração pontual x permanente, contrato único no portal).
 - 2026-03-31: Criação inicial do arquivo. Análise completa do repositório exportado do Figma Make. Cobertura: stack, design tokens, todos os componentes de domínio (5 componentes + 5 páginas/views), fluxos de usuário, convenções e limites de escopo.

@@ -112,7 +112,10 @@ export interface ProCareQuimico {
   codigo: string;
   nome: string;
   formulacao: string;
-  mlVacaOrdenha: number;
+  /** Consumo do Pro Care, por vaca e por ordenha */
+  mlVacaOrdenha?: number;
+  /** Consumo do Rumi Flow, por vaca e por mês (já ajustado às ordenhas da fazenda) */
+  litrosVacaMes?: number;
   precoLitro: number;
   volumeEmbalagem: number;
 }
@@ -129,6 +132,10 @@ export interface ProCareEntrega {
   foraDaRota?: boolean;
   /** Galões previstos antes da alteração de quantidade */
   galoesAnteriores?: number;
+  /** Valor previsto antes da alteração. Só é preciso quando os produtos da remessa têm preços diferentes (Rumi Flow). */
+  valorAnterior?: number;
+  /** Galões de cada produto na remessa (Rumi Flow, que tem dois produtos de preços diferentes) */
+  itens?: { nome: string; galoes: number }[];
   /** Se a alteração vale só para esta remessa ou para as próximas */
   tipoAlteracao?: TipoAlteracao;
 }
@@ -159,6 +166,24 @@ export interface ProCareData {
   cobrancaMinimo?: Payment;
 }
 
+/**
+ * Contrato de químicos do Rumi Flow. O Rumi Flow tem dois contratos: o de insumos
+ * (os dados do próprio Contract) e este, de químicos, que segue as mesmas regras do
+ * Pro Care: volume estimado no ano, mínimo de 85%, remessas trimestrais e galões de 50 L.
+ */
+export interface ContratoQuimicosRumiFlow {
+  identifier: string;
+  status: 'Vigente' | 'Encerrado';
+  startDate: string;
+  endDate?: string;
+  summary: string;
+  pdfUrl: string;
+  billing: BillingInfo;
+  agreementTerm: AgreementTerm;
+  shipmentOrders: ShipmentOrder[];
+  dados: ProCareData;
+}
+
 export interface Contract {
   id: string;
   identifier: string;
@@ -180,6 +205,9 @@ export interface Contract {
   includedProducts?: IncludedProduct[];
   isOnFarm?: boolean;
   isProCare?: boolean;
+  /** Rumi Flow: dois contratos — insumos (este) e químicos (`quimicosRumiFlow`) */
+  isRumiFlow?: boolean;
+  quimicosRumiFlow?: ContratoQuimicosRumiFlow;
   paymentLink?: {
     status: 'pending' | 'expired' | 'failed';
     url: string;
@@ -188,6 +216,40 @@ export interface Contract {
   freezing?: ContractFreezing;
   shipmentOrders?: ShipmentOrder[];
   procare?: ProCareData;
+}
+
+/**
+ * Visão do contrato de químicos do Rumi Flow no formato do Pro Care, para as telas
+ * mostrarem os dois com o mesmo layout e as mesmas regras (volume estimado, mínimo
+ * de 85%, alteração pontual ou permanente). `isProCare` aqui só liga esse layout.
+ */
+export function contratoQuimicosRumiFlow(contrato: Contract): Contract | null {
+  const q = contrato.quimicosRumiFlow;
+  if (!q) return null;
+  return {
+    ...contrato,
+    id: `${contrato.id}-Q`,
+    identifier: q.identifier,
+    status: q.status,
+    startDate: q.startDate,
+    endDate: q.endDate,
+    summary: q.summary,
+    pdfUrl: q.pdfUrl,
+    values: { currentValue: q.dados.valorContrato, finalValue: q.dados.valorContrato },
+    billing: q.billing,
+    paymentHistory: [],
+    agreementTerm: q.agreementTerm,
+    shipmentOrders: q.shipmentOrders,
+    procare: q.dados,
+    isProCare: true,
+    isRumiFlow: false,
+    quimicosRumiFlow: undefined,
+    additionalServices: undefined,
+    includedProducts: undefined,
+    paymentLink: undefined,
+    partnershipPlan: undefined,
+    freezing: undefined,
+  };
 }
 
 export const mockContracts: Contract[] = [
@@ -299,15 +361,184 @@ export const mockContracts: Contract[] = [
       { id: 'p6', date: '15/10/2024', amount: 3500.00, status: 'Pago' },
       { id: 'p7', date: '15/09/2024', amount: 3500.00, status: 'Pago' },
     ],
-    agreementTerm: {
-      hasAdhesionTerm: true,
-      termDate: '15/06/2024',
-      termAcceptanceStatus: 'pending',
-      termVersion: '2026-01',
-      terms: [
-        { id: 'ta2-v1', version: '2024-06', termDate: '15/06/2024', status: 'accepted', acceptedAt: '15/06/2024' },
-        { id: 'ta2-v2', version: '2026-01', termDate: '01/03/2026', status: 'pending', isNewVersion: true },
+    // Rumi Flow e Pro Care não têm termo de aceite.
+    agreementTerm: { hasAdhesionTerm: false },
+    isRumiFlow: true,
+    quimicosRumiFlow: {
+      identifier: 'CTR-2024-089-Q',
+      status: 'Vigente',
+      startDate: '15/06/2024',
+      endDate: '14/06/2025',
+      summary: 'Fornecimento trimestral de químicos (Alphacide 30K e Activator) para 400 vacas em lactação, com 2 ordenhas/dia. Contrato anual, com compra mínima de 85% do volume estimado.',
+      pdfUrl: '#',
+      billing: {
+        financialStatus: 'Adimplente',
+        lastBillingDate: '15/12/2024',
+        nextBillingDate: '15/01/2025',
+        frequency: 'Trimestral',
+        paymentMethod: 'Boleto',
+      },
+      // Rumi Flow e Pro Care não têm termo de aceite.
+      agreementTerm: { hasAdhesionTerm: false },
+      shipmentOrders: [
+        {
+          id: 'rf-so0',
+          type: 'out_of_route',
+          orderTypeLabel: 'Primeira remessa · Fora da rota',
+          status: 'entregue',
+          expectedDate: '19/06/2024',
+          items: [
+            { name: 'Alphacide 30K 50 L', quantity: 2 },
+            { name: 'Alphacide Activator 50 L', quantity: 1 },
+          ],
+        },
+        {
+          id: 'rf-so1',
+          type: 'recurrence',
+          orderTypeLabel: 'Remessa #1',
+          status: 'entregue',
+          expectedDate: '15/09/2024',
+          items: [
+            { name: 'Alphacide 30K 50 L', quantity: 4 },
+            { name: 'Alphacide Activator 50 L', quantity: 1 },
+          ],
+        },
+        {
+          id: 'rf-so2',
+          type: 'recurrence',
+          orderTypeLabel: 'Remessa #2',
+          status: 'entregue',
+          expectedDate: '15/12/2024',
+          items: [
+            { name: 'Alphacide 30K 50 L', quantity: 5, previousQuantity: 4 },
+            { name: 'Alphacide Activator 50 L', quantity: 1 },
+          ],
+          previousTotalQuantity: 5,
+          tipoAlteracao: 'pontual',
+        },
+        {
+          id: 'rf-so3',
+          type: 'recurrence',
+          orderTypeLabel: 'Remessa #3',
+          status: 'em_separacao',
+          expectedDate: '15/03/2025',
+          items: [
+            { name: 'Alphacide 30K 50 L', quantity: 6, previousQuantity: 4 },
+            { name: 'Alphacide Activator 50 L', quantity: 1 },
+          ],
+          previousTotalQuantity: 5,
+          tipoAlteracao: 'permanente',
+        },
       ],
+      dados: {
+        quimicos: [
+          {
+            codigo: 'PRD-RF-30K-050',
+            nome: 'Alphacide 30K 50 L',
+            formulacao: 'Base',
+            litrosVacaMes: 0.147,
+            precoLitro: 45.89,
+            volumeEmbalagem: 50,
+          },
+          {
+            codigo: 'PRD00350',
+            nome: 'Alphacide Activator 50 L',
+            formulacao: 'Ativador',
+            litrosVacaMes: 0.04,
+            precoLitro: 106.84,
+            volumeEmbalagem: 50,
+          },
+        ],
+        galoesAno: 20,
+        galoesMinimo: 17,
+        galoesPadrao: 5,
+        valorContrato: 58080,
+        mediaMensal: 4840,
+        vacasLactacao: 400,
+        ordenhasPorDia: 2,
+        rota: {
+          nome: 'Sul Fluminense — RJ',
+          proximaSaida: '13/03/2025',
+          dataCorte: '06/03/2025',
+          previsaoEntrega: '15/03/2025',
+        },
+        calendario: [
+          {
+            id: 'rf-e0',
+            numero: 0,
+            saida: '17/06/2024',
+            previsaoEntrega: '19/06/2024',
+            galoes: 3,
+            itens: [{ nome: 'Alphacide 30K', galoes: 2 }, { nome: 'Alphacide Activator', galoes: 1 }],
+            valorEntrega: 9931,
+            status: 'entregue',
+            foraDaRota: true,
+            boletos: [
+              { id: 'rf-b0-1', date: '19/07/2024', amount: 3310.33, status: 'Pago' },
+              { id: 'rf-b0-2', date: '19/08/2024', amount: 3310.33, status: 'Pago' },
+              { id: 'rf-b0-3', date: '19/09/2024', amount: 3310.34, status: 'Pago' },
+            ],
+          },
+          {
+            id: 'rf-e1',
+            numero: 1,
+            saida: '13/09/2024',
+            previsaoEntrega: '15/09/2024',
+            galoes: 5,
+            itens: [{ nome: 'Alphacide 30K', galoes: 4 }, { nome: 'Alphacide Activator', galoes: 1 }],
+            valorEntrega: 14520,
+            status: 'entregue',
+            boletos: [
+              { id: 'rf-b1-1', date: '15/10/2024', amount: 4840, status: 'Pago' },
+              { id: 'rf-b1-2', date: '15/11/2024', amount: 4840, status: 'Pago' },
+              { id: 'rf-b1-3', date: '15/12/2024', amount: 4840, status: 'Pago' },
+            ],
+          },
+          {
+            id: 'rf-e2',
+            numero: 2,
+            saida: '13/12/2024',
+            previsaoEntrega: '15/12/2024',
+            galoes: 6,
+            galoesAnteriores: 5,
+            valorAnterior: 14520,
+            tipoAlteracao: 'pontual',
+            itens: [{ nome: 'Alphacide 30K', galoes: 5 }, { nome: 'Alphacide Activator', galoes: 1 }],
+            valorEntrega: 16814.5,
+            status: 'entregue',
+            boletos: [
+              { id: 'rf-b2-1', date: '15/01/2025', amount: 5604.83, status: 'Pendente' },
+              { id: 'rf-b2-2', date: '15/02/2025', amount: 5604.83, status: 'Pendente' },
+              { id: 'rf-b2-3', date: '15/03/2025', amount: 5604.84, status: 'Pendente' },
+            ],
+          },
+          {
+            id: 'rf-e3',
+            numero: 3,
+            saida: '13/03/2025',
+            previsaoEntrega: '15/03/2025',
+            galoes: 7,
+            galoesAnteriores: 5,
+            valorAnterior: 14520,
+            tipoAlteracao: 'permanente',
+            itens: [{ nome: 'Alphacide 30K', galoes: 6 }, { nome: 'Alphacide Activator', galoes: 1 }],
+            valorEntrega: 19109,
+            status: 'programada',
+            boletos: [],
+          },
+          {
+            id: 'rf-e4',
+            numero: 4,
+            saida: '13/06/2025',
+            previsaoEntrega: '15/06/2025',
+            galoes: 7,
+            itens: [{ nome: 'Alphacide 30K', galoes: 6 }, { nome: 'Alphacide Activator', galoes: 1 }],
+            valorEntrega: 19109,
+            status: 'programada',
+            boletos: [],
+          },
+        ],
+      },
     },
     farms: [
       { id: 'f2', name: 'Fazenda Santa Clara', location: 'Rio de Janeiro/RJ', area: '300', status: 'Ativo', activationDate: '15/06/2024' },
@@ -345,13 +576,8 @@ export const mockContracts: Contract[] = [
       { id: 'p9', date: '10/02/2024', amount: 1800.00, status: 'Pago' },
       { id: 'p10', date: '10/01/2024', amount: 1800.00, status: 'Pago' },
     ],
-    agreementTerm: {
-      hasAdhesionTerm: true,
-      termDate: '10/03/2023',
-      terms: [
-        { id: 'ta3-v1', version: '2023-03', termDate: '10/03/2023', status: 'accepted', acceptedAt: '10/03/2023' },
-      ],
-    },
+    // Rumi Flow e Pro Care não têm termo de aceite.
+    agreementTerm: { hasAdhesionTerm: false },
     farms: [
       { id: 'f3', name: 'Fazenda Primavera', location: 'Belo Horizonte/MG', area: '400', status: 'Inativo', activationDate: '10/03/2023' },
     ],
@@ -456,13 +682,8 @@ export const mockContracts: Contract[] = [
         ],
       },
     ],
-    agreementTerm: {
-      hasAdhesionTerm: true,
-      termDate: '20/11/2024',
-      terms: [
-        { id: 'ta4-v1', version: '2024-11', termDate: '20/11/2024', status: 'accepted', acceptedAt: '20/11/2024' },
-      ],
-    },
+    // Rumi Flow e Pro Care não têm termo de aceite.
+    agreementTerm: { hasAdhesionTerm: false },
     farms: [
       { id: 'f4', name: 'Fazenda Esperança', location: 'Uberaba/MG', area: '320 ha', status: 'Ativo', activationDate: '20/11/2024' },
     ],

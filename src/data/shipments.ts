@@ -25,6 +25,8 @@ export interface Shipment {
   trackingEvents: TrackingEvent[];
   contractId: string;
   productGroup: string;
+  /** Rumi Flow tem dois contratos: a remessa pertence ao de insumos ou ao de químicos */
+  contrato?: 'insumos' | 'quimicos';
 }
 
 export const mockShipments: Shipment[] = [
@@ -186,5 +188,110 @@ export const mockShipments: Shipment[] = [
     trackingEvents: [],
     contractId: '4',
     productGroup: 'Pro Care',
+  },
+  {
+    id: 'rf-sh1',
+    orderNumber: 'REM-RF-Q-001',
+    nfNumber: '005301',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #1',
+    status: 'entregue',
+    dueDate: '15/09/2024',
+    departureDate: '13/09/2024',
+    paymentDate: '15/09/2024',
+    items: [
+      { name: 'Alphacide 30K 50 L', quantity: 4 },
+      { name: 'Alphacide Activator 50 L', quantity: 1 },
+    ],
+    trackingEvents: [
+      { date: '15/09/2024', description: 'Produto entregue na fazenda', location: 'Rio de Janeiro/RJ' },
+      { date: '14/09/2024', description: 'Veículo em rota de entrega', location: 'Rio de Janeiro/RJ' },
+      { date: '13/09/2024', description: 'Remessa separada e enviada pelo CD', location: 'Belo Horizonte/MG' },
+    ],
+    contractId: '2',
+    productGroup: 'Rumi Flow',
+    contrato: 'quimicos',
+  },
+  {
+    id: 'rf-sh2',
+    orderNumber: 'REM-RF-Q-002',
+    nfNumber: '005688',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #2',
+    status: 'entregue',
+    dueDate: '15/12/2024',
+    departureDate: '13/12/2024',
+    paymentDate: '15/12/2024',
+    items: [
+      { name: 'Alphacide 30K 50 L', quantity: 5 },
+      { name: 'Alphacide Activator 50 L', quantity: 1 },
+    ],
+    trackingEvents: [
+      { date: '15/12/2024', description: 'Produto entregue na fazenda', location: 'Rio de Janeiro/RJ' },
+      { date: '14/12/2024', description: 'Veículo em rota de entrega', location: 'Rio de Janeiro/RJ' },
+      { date: '13/12/2024', description: 'Remessa separada e enviada pelo CD', location: 'Belo Horizonte/MG' },
+    ],
+    contractId: '2',
+    productGroup: 'Rumi Flow',
+    contrato: 'quimicos',
+  },
+  {
+    id: 'rf-sh3',
+    orderNumber: 'REM-RF-Q-003',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Remessa #3',
+    status: 'em_separacao',
+    dueDate: '15/03/2025',
+    departureDate: '13/03/2025',
+    items: [
+      { name: 'Alphacide 30K 50 L', quantity: 6 },
+      { name: 'Alphacide Activator 50 L', quantity: 1 },
+    ],
+    trackingEvents: [
+    ],
+    contractId: '2',
+    productGroup: 'Rumi Flow',
+    contrato: 'quimicos',
+  },
+  {
+    id: 'rf-sh-i1',
+    orderNumber: 'REM-RF-I-001',
+    nfNumber: '005640',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Recorrência',
+    status: 'entregue',
+    dueDate: '10/12/2024',
+    departureDate: '08/12/2024',
+    paymentDate: '10/12/2024',
+    items: [
+      { name: 'Kit de escovas e bicos', quantity: 2 },
+      { name: 'Filtro de leite', quantity: 4 },
+    ],
+    trackingEvents: [
+      { date: '10/12/2024', description: 'Produto entregue na fazenda', location: 'Rio de Janeiro/RJ' },
+      { date: '09/12/2024', description: 'Veículo em rota de entrega', location: 'Rio de Janeiro/RJ' },
+      { date: '08/12/2024', description: 'Remessa separada e enviada pelo CD', location: 'Belo Horizonte/MG' },
+    ],
+    contractId: '2',
+    productGroup: 'Rumi Flow',
+    contrato: 'insumos',
+  },
+  {
+    id: 'rf-sh-i2',
+    orderNumber: 'REM-RF-I-002',
+    orderType: 'recurrence',
+    orderTypeLabel: 'Recorrência',
+    status: 'em_separacao',
+    dueDate: '10/03/2025',
+    departureDate: '08/03/2025',
+    items: [
+      { name: 'Kit de escovas e bicos', quantity: 2 },
+      { name: 'Filtro de leite', quantity: 4 },
+    ],
+    trackingEvents: [
+    ],
+    contractId: '2',
+    productGroup: 'Rumi Flow',
+    contrato: 'insumos',
   },
 ];

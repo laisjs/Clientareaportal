@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TermRecord } from '../../data/contracts';
 import { TermAcceptanceModal } from './TermAcceptanceModal';
-import { Contract } from '../../data/contracts';
+import { Contract, contratoQuimicosRumiFlow } from '../../data/contracts';
 import { StatusBadge } from './StatusBadge';
 import { ProductIcon } from './ProductIcon';
 import { PaymentLinkAlert } from './PaymentLinkAlert';
@@ -38,6 +38,7 @@ import {
 import { cn } from './ui/utils';
 import { toast } from 'sonner';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/tabs';
 
 interface ContractCardProps {
   contract: Contract;
@@ -71,35 +72,33 @@ const ORDER_STATUS_BADGE: Record<string, string> = {
   aguardando:  'bg-gray-100 text-gray-500 border border-gray-200',
 };
 
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+
+const getPaymentStatusColor = (status: 'Pago' | 'Pendente' | 'Falhou') => {
+  switch (status) {
+    case 'Pago':
+      return { bg: 'rgba(27, 196, 125, 0.1)', border: 'rgba(27, 196, 125, 0.3)', text: '#1bc47d' };
+    case 'Pendente':
+      return { bg: 'rgba(251, 191, 36, 0.1)', border: 'rgba(251, 191, 36, 0.3)', text: '#f59e0b' };
+    case 'Falhou':
+      return { bg: 'rgba(239, 68, 68, 0.1)', border: 'rgba(239, 68, 68, 0.3)', text: '#ef4444' };
+  }
+};
+
 export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [viewingTerm, setViewingTerm] = useState<TermRecord | null>(null);
-  const [expandedRemessas, setExpandedRemessas] = useState<Set<string>>(new Set());
-  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-  };
-
-  const getPaymentStatusColor = (status: 'Pago' | 'Pendente' | 'Falhou') => {
-    switch (status) {
-      case 'Pago':
-        return { bg: 'rgba(27, 196, 125, 0.1)', border: 'rgba(27, 196, 125, 0.3)', text: '#1bc47d' };
-      case 'Pendente':
-        return { bg: 'rgba(251, 191, 36, 0.1)', border: 'rgba(251, 191, 36, 0.3)', text: '#f59e0b' };
-      case 'Falhou':
-        return { bg: 'rgba(239, 68, 68, 0.1)', border: 'rgba(239, 68, 68, 0.3)', text: '#ef4444' };
-    }
-  };
 
   const isActive = contract.status === 'Vigente';
-  const isInadimplente = contract.billing?.financialStatus === 'Inadimplente';
+  // No Rumi Flow, a pendência de qualquer um dos dois contratos aparece no cabeçalho.
+  const isInadimplente =
+    contract.billing?.financialStatus === 'Inadimplente' ||
+    contract.quimicosRumiFlow?.billing.financialStatus === 'Inadimplente';
 
   const cardStyle = isActive
     ? { backgroundColor: 'white', borderColor: isInadimplente ? '#ef4444' : '#e5e7eb', opacity: 1 }
     : { backgroundColor: '#fafafa', borderColor: '#e5e7eb', opacity: 0.85 };
 
-  const additionalServicesTotal = contract.additionalServices?.reduce((acc, curr) => acc + curr.value, 0) || 0;
 
   return (
     <div
@@ -153,6 +152,25 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
 
       {/* Expanded Content */}
       {isExpanded && (
+        contract.isRumiFlow
+          ? <RumiFlowAbas contract={contract} termPending={termPending} onAcceptTerm={onAcceptTerm} />
+          : <ContractBody contract={contract} termPending={termPending} onAcceptTerm={onAcceptTerm} />
+      )}
+    </div>
+  );
+}
+
+// Corpo expandido de um contrato. No Rumi Flow é usado duas vezes: o contrato de
+// insumos e o de químicos (este no layout do Pro Care).
+function ContractBody({ contract, termPending, onAcceptTerm }: ContractCardProps) {
+  const [viewingTerm, setViewingTerm] = useState<TermRecord | null>(null);
+  const [expandedRemessas, setExpandedRemessas] = useState<Set<string>>(new Set());
+  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
+
+  const isInadimplente = contract.billing?.financialStatus === 'Inadimplente';
+  const additionalServicesTotal = contract.additionalServices?.reduce((acc, curr) => acc + curr.value, 0) || 0;
+
+  return (
         <div className="border-t border-gray-200 bg-gray-50/50">
 
           {/* Inadimplente alert */}
@@ -284,10 +302,12 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                           <p className="text-[11px] text-gray-500 mt-0.5">{q.formulacao}</p>
                           <div className="flex items-center gap-3 mt-1.5">
                             <span className="text-[11px] font-semibold text-gray-600">
-                              {q.mlVacaOrdenha} mL/vaca/ordenha
+                              {q.litrosVacaMes !== undefined
+                                ? `${q.litrosVacaMes.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} L/vaca/mês`
+                                : `${q.mlVacaOrdenha} mL/vaca/ordenha`}
                             </span>
                             <span className="text-[11px] text-gray-400">
-                              R$ {q.precoLitro.toFixed(2)}/L · {q.volumeEmbalagem} L
+                              {formatCurrency(q.precoLitro)}/L · {q.volumeEmbalagem} L
                             </span>
                           </div>
                         </div>
@@ -690,7 +710,7 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
                             <AlteracaoQuantidadeTabela
                               galoesAntes={entrega.galoesAnteriores}
                               galoesDepois={entrega.galoes}
-                              valorAntes={entrega.galoesAnteriores * (entrega.valorEntrega / entrega.galoes)}
+                              valorAntes={entrega.valorAnterior ?? entrega.galoesAnteriores * (entrega.valorEntrega / entrega.galoes)}
                               valorDepois={entrega.valorEntrega}
                               boletos={entrega.boletos.length || boletosPorRemessa}
                               tipo={entrega.tipoAlteracao}
@@ -1018,7 +1038,35 @@ export function ContractCard({ contract, termPending, onAcceptTerm }: ContractCa
             </p>
           </div>
         </div>
-      )}
-    </div>
+  );
+}
+
+const ABA_CLASSE =
+  'flex-none h-auto !rounded-none border-0 border-b-2 border-transparent bg-transparent px-4 py-3 text-sm font-semibold text-gray-500 hover:text-gray-800 data-[state=active]:bg-transparent data-[state=active]:border-[#500d5b] data-[state=active]:text-[#500d5b] data-[state=active]:shadow-none';
+
+// Rumi Flow tem dois contratos: ao expandir, o cliente escolhe entre eles.
+function RumiFlowAbas({ contract, termPending, onAcceptTerm }: ContractCardProps) {
+  const quimicos = contratoQuimicosRumiFlow(contract);
+  if (!quimicos) return <ContractBody contract={contract} termPending={termPending} onAcceptTerm={onAcceptTerm} />;
+
+  return (
+    <Tabs defaultValue="insumos" className="gap-0 border-t border-gray-200 bg-white">
+      <TabsList className="h-auto w-full justify-start gap-1 !rounded-none bg-transparent px-4 pt-1 pb-0 border-b border-gray-200 overflow-x-auto">
+        <TabsTrigger value="insumos" className={ABA_CLASSE} onClick={(e) => e.stopPropagation()}>
+          <Package className="size-4" />
+          Contrato insumos
+        </TabsTrigger>
+        <TabsTrigger value="quimicos" className={ABA_CLASSE} onClick={(e) => e.stopPropagation()}>
+          <FlaskConical className="size-4" />
+          Contrato químicos
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="insumos">
+        <ContractBody contract={contract} termPending={termPending} onAcceptTerm={onAcceptTerm} />
+      </TabsContent>
+      <TabsContent value="quimicos">
+        <ContractBody contract={quimicos} />
+      </TabsContent>
+    </Tabs>
   );
 }

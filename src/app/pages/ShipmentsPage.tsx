@@ -8,6 +8,8 @@ import {
   FilterX,
   FlaskConical,
 } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import { ProductIcon } from '../components/ProductIcon';
 import { cn } from '../components/ui/utils';
 import { mockShipments, Shipment } from '../../data/shipments';
 
@@ -200,9 +202,27 @@ interface ProductGroupProps {
   label: string;
   icon: React.ReactNode;
   shipments: Shipment[];
+  /** Rumi Flow: separa as remessas do contrato de insumos e do contrato de químicos */
+  abasPorContrato?: boolean;
 }
 
-function ProductGroup({ label, icon, shipments }: ProductGroupProps) {
+const ABA_CLASSE =
+  'flex-none h-auto !rounded-none border-0 border-b-2 border-transparent bg-transparent px-4 py-3 text-sm font-semibold text-gray-500 hover:text-gray-800 data-[state=active]:bg-transparent data-[state=active]:border-[#500d5b] data-[state=active]:text-[#500d5b] data-[state=active]:shadow-none';
+
+function ListaRemessas({ shipments }: { shipments: Shipment[] }) {
+  if (shipments.length === 0) {
+    return <p className="text-sm text-gray-500 py-4">Nenhuma remessa deste contrato ainda.</p>;
+  }
+  return (
+    <div className="space-y-2 pt-3">
+      {shipments.map((shipment) => (
+        <ShipmentRow key={shipment.id} shipment={shipment} />
+      ))}
+    </div>
+  );
+}
+
+function ProductGroup({ label, icon, shipments, abasPorContrato }: ProductGroupProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
   return (
@@ -230,11 +250,28 @@ function ProductGroup({ label, icon, shipments }: ProductGroupProps) {
       >
         <div className="overflow-hidden">
           <div className="px-4 pb-4 pt-2 border-t border-gray-100 bg-gray-50/30">
-            <div className="space-y-2 pt-3">
-              {shipments.map((shipment) => (
-                <ShipmentRow key={shipment.id} shipment={shipment} />
-              ))}
-            </div>
+            {abasPorContrato ? (
+              <Tabs defaultValue="insumos" className="gap-0">
+                <TabsList className="h-auto w-full justify-start gap-1 !rounded-none bg-transparent p-0 border-b border-gray-200 overflow-x-auto">
+                  <TabsTrigger value="insumos" className={ABA_CLASSE}>
+                    <Package className="size-4" />
+                    Contrato insumos
+                  </TabsTrigger>
+                  <TabsTrigger value="quimicos" className={ABA_CLASSE}>
+                    <FlaskConical className="size-4" />
+                    Contrato químicos
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="insumos">
+                  <ListaRemessas shipments={shipments.filter((s) => s.contrato === 'insumos')} />
+                </TabsContent>
+                <TabsContent value="quimicos">
+                  <ListaRemessas shipments={shipments.filter((s) => s.contrato === 'quimicos')} />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <ListaRemessas shipments={shipments} />
+            )}
           </div>
         </div>
       </div>
@@ -247,6 +284,7 @@ export function ShipmentsPage() {
 
   const onFarmShipments = mockShipments.filter((s) => s.productGroup === 'On Farm');
   const proCareShipments = mockShipments.filter((s) => s.productGroup === 'Pro Care');
+  const rumiFlowShipments = mockShipments.filter((s) => s.productGroup === 'Rumi Flow');
   const totalShipments = mockShipments.length;
 
   return (
@@ -259,7 +297,7 @@ export function ShipmentsPage() {
             <span className="text-[#0057e5]">Minhas Remessas</span>
           </div>
           <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Minhas Remessas</h1>
-          <p className="text-xs text-gray-500 mt-1">Histórico de remessas dos seus contratos On Farm e Pro Care.</p>
+          <p className="text-xs text-gray-500 mt-1">Histórico de remessas dos seus contratos On Farm, Rumi Flow e Pro Care.</p>
         </div>
       </header>
 
@@ -309,6 +347,14 @@ export function ShipmentsPage() {
                 label="On Farm"
                 icon={<Package className="size-5 text-[#0057e5]" />}
                 shipments={onFarmShipments}
+              />
+            )}
+            {rumiFlowShipments.length > 0 && (
+              <ProductGroup
+                label="Rumi Flow"
+                icon={<ProductIcon productName="Rumi Flow" size="sm" />}
+                shipments={rumiFlowShipments}
+                abasPorContrato
               />
             )}
             {proCareShipments.length > 0 && (

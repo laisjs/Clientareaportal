@@ -11,14 +11,17 @@ import {
   Download,
   ChevronUp,
   Truck,
-  AlertTriangle
+  AlertTriangle,
+  Package,
+  FlaskConical
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../components/ui/utils';
 import { ProductIcon } from '../components/ProductIcon';
 import { QuantidadeAlteradaTag } from '../components/QuantidadeAlteradaTag';
 import { AlteracaoQuantidadeTabela } from '../components/AlteracaoQuantidadeTabela';
-import { mockContracts, type Contract, type Payment as ContractPayment, type ProCareEntrega, type TipoAlteracao } from '../../data/contracts';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import { mockContracts, contratoQuimicosRumiFlow, type Contract, type Payment as ContractPayment, type ProCareEntrega, type TipoAlteracao } from '../../data/contracts';
 
 interface Payment {
   id: string;
@@ -302,7 +305,7 @@ function somarMeses(data: string, meses: number) {
   return nova.toLocaleDateString('pt-BR');
 }
 
-function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRemessa: number, galoesPadrao: number): Payment[] {
+function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRemessa: number, galoesPadrao: number, produto = 'Pro Care'): Payment[] {
   // Remessa ainda não entregue: os boletos são previstos (1º vence 30 dias após a entrega, um por mês).
   const previstos = entrega.boletos.length === 0;
   const boletos = previstos
@@ -319,7 +322,7 @@ function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRe
     ? {
         galoesAntes: entrega.galoesAnteriores,
         galoesDepois: entrega.galoes,
-        valorAntes: entrega.galoesAnteriores * valorPorGalao,
+        valorAntes: entrega.valorAnterior ?? entrega.galoesAnteriores * valorPorGalao,
         valorDepois: entrega.valorEntrega,
         boletos: boletosPorRemessa,
         tipo: entrega.tipoAlteracao,
@@ -339,8 +342,8 @@ function boletosDaRemessa(entrega: ProCareEntrega, fazenda: string, boletosPorRe
     recurrenceHint: 'Um boleto por mês coberto',
     reference: `${nomeRemessa(entrega)} · ${entrega.galoes} galões`,
     referenceHint: `${previstos ? 'Entrega prevista para' : 'Entregue em'} ${entrega.previsaoEntrega} · ${fazenda}`,
-    product: 'Pro Care',
-    productName: 'Pro Care',
+    product: produto,
+    productName: produto,
     alteracaoQuantidade,
   }));
 }
@@ -495,17 +498,39 @@ interface PaymentSectionProps {
   payments: Payment[];
   productName: string;
   defaultExpanded?: boolean;
+  /** Rumi Flow: segunda aba, com os pagamentos do contrato de químicos */
+  quimicos?: React.ReactNode;
+  /** Boletos do contrato de químicos, para somar ao resumo do cabeçalho */
+  quimicosBoletos?: ContractPayment[];
 }
 
-function PaymentSection({ title, description, payments, productName, defaultExpanded = false }: PaymentSectionProps) {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+const ABA_CLASSE =
+  'flex-none h-auto !rounded-none border-0 border-b-2 border-transparent bg-transparent px-4 py-3 text-sm font-semibold text-gray-500 hover:text-gray-800 data-[state=active]:bg-transparent data-[state=active]:border-[#500d5b] data-[state=active]:text-[#500d5b] data-[state=active]:shadow-none';
+
+// Rumi Flow tem dois contratos: o de insumos e o de químicos.
+function ContratosAbas({ insumos, quimicos }: { insumos: React.ReactNode; quimicos: React.ReactNode }) {
+  return (
+    <Tabs defaultValue="insumos" className="gap-0 -mx-4 -mt-2">
+      <TabsList className="h-auto w-full justify-start gap-1 !rounded-none bg-white px-4 pb-0 border-b border-gray-200 overflow-x-auto">
+        <TabsTrigger value="insumos" className={ABA_CLASSE}>
+          <Package className="size-4" />
+          Contrato insumos
+        </TabsTrigger>
+        <TabsTrigger value="quimicos" className={ABA_CLASSE}>
+          <FlaskConical className="size-4" />
+          Contrato químicos
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="insumos" className="px-4">{insumos}</TabsContent>
+      <TabsContent value="quimicos" className="px-4">{quimicos}</TabsContent>
+    </Tabs>
+  );
+}
+
+// Lista de pagamentos de um contrato mensal, com a regra de exibição (pendentes + último pago).
+function PaymentListBody({ payments }: { payments: Payment[] }) {
   const [visibleCount, setVisibleCount] = useState(3);
-  
-  // Sincronizar com defaultExpanded quando ele mudar
-  useEffect(() => {
-    setIsExpanded(defaultExpanded);
-  }, [defaultExpanded]);
-  
+
   // REGRA DE NEGÓCIO: Ordenar pagamentos
   // 1. Se houver pendentes/atrasados: mostrar [pendentes/atrasados] + [último pago]
   // 2. Se não houver pendentes: mostrar apenas [último pago]
@@ -535,6 +560,54 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
     setVisibleCount(3);
   };
 
+  return (
+    <>
+                <div className="space-y-1.5 pt-3">
+                  {visiblePayments.map((payment) => (
+                    <PaymentRow key={payment.id} payment={payment} />
+                  ))}
+                </div>
+                
+                {(hasMore || showingAll) && (
+                  <div className="mt-3 flex justify-end">
+                    {hasMore ? (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleShowMore();
+                        }}
+                        className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                      >
+                        <ChevronDown className="size-3.5" />
+                        Ver mais ({sortedPayments.length - visibleCount} restantes)
+                      </button>
+                    ) : (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleShowLess();
+                        }}
+                        className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                      >
+                        <ChevronUp className="size-3.5" />
+                        Ver menos
+                      </button>
+                    )}
+                  </div>
+                )}
+    </>
+  );
+}
+
+function PaymentSection({ title, description, payments, productName, defaultExpanded = false, quimicos, quimicosBoletos = [] }: PaymentSectionProps) {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  
+  // Sincronizar com defaultExpanded quando ele mudar
+  useEffect(() => {
+    setIsExpanded(defaultExpanded);
+  }, [defaultExpanded]);
+  
+
   // Não renderizar a seção se não houver pagamentos
   if (!payments || payments.length === 0) {
     return null;
@@ -543,7 +616,10 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
   // Calcular métricas
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const lastPayment = payments[0]; // Assumindo que está ordenado por data decrescente
-  const pendingCount = payments.filter(p => p.status === 'PENDENTE' || p.status === 'ATRASADO').length;
+  const pendingCount =
+    payments.filter(p => p.status === 'PENDENTE' || p.status === 'ATRASADO').length +
+    quimicosBoletos.filter(b => b.status !== 'Pago').length;
+  const totalPagamentos = payments.length + quimicosBoletos.length;
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -551,6 +627,8 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
       currency: 'BRL',
     }).format(value);
   };
+
+  const lista = <PaymentListBody payments={payments} />;
 
   return (
     <section className="mb-2">
@@ -570,7 +648,7 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-3 text-sm text-gray-500">
               <span>
-                <span className="font-semibold">{payments.length}</span> pagamento{payments.length > 1 ? 's' : ''}
+                <span className="font-semibold">{totalPagamentos}</span> pagamento{totalPagamentos > 1 ? 's' : ''}
               </span>
               <span className="text-gray-300">•</span>
               <span>
@@ -605,39 +683,7 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
               transition={{ duration: 0.2, ease: 'easeOut' }}
             >
               <div className="px-4 pb-4 pt-2 border-t border-gray-100 bg-gray-50/30">
-                <div className="space-y-1.5 pt-3">
-                  {visiblePayments.map((payment) => (
-                    <PaymentRow key={payment.id} payment={payment} />
-                  ))}
-                </div>
-                
-                {(hasMore || showingAll) && (
-                  <div className="mt-3 flex justify-end">
-                    {hasMore ? (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleShowMore();
-                        }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
-                      >
-                        <ChevronDown className="size-3.5" />
-                        Ver mais ({sortedPayments.length - visibleCount} restantes)
-                      </button>
-                    ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleShowLess();
-                        }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
-                      >
-                        <ChevronUp className="size-3.5" />
-                        Ver menos
-                      </button>
-                    )}
-                  </div>
-                )}
+                {quimicos ? <ContratosAbas insumos={lista} quimicos={quimicos} /> : lista}
               </div>
             </motion.div>
           )}
@@ -648,7 +694,7 @@ function PaymentSection({ title, description, payments, productName, defaultExpa
 }
 
 // Boleto da diferença do mínimo anual, no mesmo formato dos boletos das remessas.
-function boletoDiferencaMinimo(cobranca: ContractPayment, galoesFaltantes: number, fazenda: string): Payment {
+function boletoDiferencaMinimo(cobranca: ContractPayment, galoesFaltantes: number, fazenda: string, produto = 'Pro Care'): Payment {
   return {
     id: cobranca.id,
     date: cobranca.date,
@@ -661,14 +707,99 @@ function boletoDiferencaMinimo(cobranca: ContractPayment, galoesFaltantes: numbe
     recurrenceHint: 'Fechamento do ano do contrato',
     reference: 'Mínimo de compra não atingido',
     referenceHint: `Galões que faltaram para o mínimo, ao preço contratado · ${fazenda}`,
-    product: 'Pro Care',
-    productName: 'Pro Care',
+    product: produto,
+    productName: produto,
   };
+}
+
+// Boletos de um contrato com volume estimado (Pro Care e químicos do Rumi Flow), agrupados por remessa.
+function ProCarePaymentBody({ contrato, produto = 'Pro Care' }: { contrato: Contract; produto?: string }) {
+  const [visibleCount, setVisibleCount] = useState(2);
+  if (!contrato.procare) return null;
+  const pc = contrato.procare;
+  const fazenda = contrato.clientName;
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+
+  const galoesRecebidos = pc.calendario.filter((e) => e.status === 'entregue').reduce((soma, e) => soma + e.galoes, 0);
+  const boletosPorRemessa = pc.calendario.find((e) => e.boletos.length > 0)?.boletos.length ?? 3;
+
+  // Programadas primeiro (a próxima no topo); depois as entregues, da mais recente para a mais antiga.
+  const programadas = pc.calendario.filter((e) => e.status === 'programada');
+  const proxima = programadas[0];
+  const entregues = pc.calendario.filter((e) => e.status === 'entregue').reverse();
+  const remessas = [...programadas, ...entregues];
+  const visiveis = remessas.slice(0, visibleCount);
+  const hasMore = visibleCount < remessas.length;
+
+  return (
+    <>
+                {/* Boletos agrupados por remessa */}
+                <div className="space-y-3 pt-3">
+                  {pc.cobrancaMinimo && (
+                    <div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
+                        <AlertTriangle className="size-3.5 text-amber-600 shrink-0" />
+                        <span className="text-xs font-semibold text-gray-700">Fechamento do ano</span>
+                        <span className="text-xs text-gray-400">
+                          · {galoesRecebidos} de {pc.galoesMinimo} galões mínimos recebidos
+                        </span>
+                      </div>
+                      <PaymentRow payment={boletoDiferencaMinimo(pc.cobrancaMinimo, pc.galoesMinimo - galoesRecebidos, fazenda, produto)} />
+                    </div>
+                  )}
+                  {visiveis.map((entrega) => {
+                    const programada = entrega.status === 'programada';
+                    const boletos = boletosDaRemessa(entrega, fazenda, boletosPorRemessa, pc.galoesPadrao, produto);
+                    return (
+                      <div key={entrega.id}>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
+                          <Truck className="size-3.5 text-gray-400 shrink-0" />
+                          <span className="text-xs font-semibold text-gray-700">{nomeRemessa(entrega)}</span>
+                          <span className="text-xs text-gray-400">
+                            · {entrega.galoes} galões · {formatCurrency(entrega.valorEntrega)}
+                          </span>
+                          <span className="text-xs text-gray-400">
+                            · {programada ? `entrega prevista para ${entrega.previsaoEntrega}` : `entregue em ${entrega.previsaoEntrega}`}
+                          </span>
+                          {entrega.id === proxima?.id && (
+                            <span className="px-2 py-0.5 bg-gray-100 border border-gray-200 rounded-md text-[9px] font-bold text-gray-500 uppercase">
+                              Próxima remessa
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {boletos.map((payment) => (
+                            <PaymentRow key={payment.id} payment={payment} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {(hasMore || remessas.length > 2) && (
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVisibleCount(hasMore ? Math.min(visibleCount + 2, remessas.length) : 2);
+                      }}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                    >
+                      {hasMore ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
+                      {hasMore ? `Ver remessas anteriores (${remessas.length - visibleCount})` : 'Ver menos'}
+                    </button>
+                  </div>
+                )}
+    </>
+  );
 }
 
 function ProCarePaymentSection({ contrato, defaultExpanded = false }: { contrato: Contract; defaultExpanded?: boolean }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const [visibleCount, setVisibleCount] = useState(2);
 
   useEffect(() => {
     setIsExpanded(defaultExpanded);
@@ -682,19 +813,11 @@ function ProCarePaymentSection({ contrato, defaultExpanded = false }: { contrato
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
-  const galoesRecebidos = pc.calendario.filter((e) => e.status === 'entregue').reduce((soma, e) => soma + e.galoes, 0);
   const todosBoletos = [...pc.calendario.flatMap((e) => e.boletos), ...(pc.cobrancaMinimo ? [pc.cobrancaMinimo] : [])];
   const pendentes = todosBoletos.filter((b) => b.status !== 'Pago');
   const proximoVencimento = [...pendentes].sort((a, b) => dataParaNumero(a.date) - dataParaNumero(b.date))[0];
-  const boletosPorRemessa = pc.calendario.find((e) => e.boletos.length > 0)?.boletos.length ?? 3;
 
-  // Programadas primeiro (a próxima no topo); depois as entregues, da mais recente para a mais antiga.
-  const programadas = pc.calendario.filter((e) => e.status === 'programada');
-  const proxima = programadas[0];
-  const entregues = pc.calendario.filter((e) => e.status === 'entregue').reverse();
-  const remessas = [...programadas, ...entregues];
-  const visiveis = remessas.slice(0, visibleCount);
-  const hasMore = visibleCount < remessas.length;
+  const corpo = <ProCarePaymentBody contrato={contrato} />;
 
   return (
     <section className="mb-2">
@@ -751,65 +874,7 @@ function ProCarePaymentSection({ contrato, defaultExpanded = false }: { contrato
               transition={{ duration: 0.2, ease: 'easeOut' }}
             >
               <div className="px-4 pb-4 pt-2 border-t border-gray-100 bg-gray-50/30">
-                {/* Boletos agrupados por remessa */}
-                <div className="space-y-3 pt-3">
-                  {pc.cobrancaMinimo && (
-                    <div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
-                        <AlertTriangle className="size-3.5 text-amber-600 shrink-0" />
-                        <span className="text-xs font-semibold text-gray-700">Fechamento do ano</span>
-                        <span className="text-xs text-gray-400">
-                          · {galoesRecebidos} de {pc.galoesMinimo} galões mínimos recebidos
-                        </span>
-                      </div>
-                      <PaymentRow payment={boletoDiferencaMinimo(pc.cobrancaMinimo, pc.galoesMinimo - galoesRecebidos, fazenda)} />
-                    </div>
-                  )}
-                  {visiveis.map((entrega) => {
-                    const programada = entrega.status === 'programada';
-                    const boletos = boletosDaRemessa(entrega, fazenda, boletosPorRemessa, pc.galoesPadrao);
-                    return (
-                      <div key={entrega.id}>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5 px-1">
-                          <Truck className="size-3.5 text-gray-400 shrink-0" />
-                          <span className="text-xs font-semibold text-gray-700">{nomeRemessa(entrega)}</span>
-                          <span className="text-xs text-gray-400">
-                            · {entrega.galoes} galões · {formatCurrency(entrega.valorEntrega)}
-                          </span>
-                          <span className="text-xs text-gray-400">
-                            · {programada ? `entrega prevista para ${entrega.previsaoEntrega}` : `entregue em ${entrega.previsaoEntrega}`}
-                          </span>
-                          {entrega.id === proxima?.id && (
-                            <span className="px-2 py-0.5 bg-gray-100 border border-gray-200 rounded-md text-[9px] font-bold text-gray-500 uppercase">
-                              Próxima remessa
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                          {boletos.map((payment) => (
-                            <PaymentRow key={payment.id} payment={payment} />
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {(hasMore || remessas.length > 2) && (
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setVisibleCount(hasMore ? Math.min(visibleCount + 2, remessas.length) : 2);
-                      }}
-                      className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors"
-                    >
-                      {hasMore ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
-                      {hasMore ? `Ver remessas anteriores (${remessas.length - visibleCount})` : 'Ver menos'}
-                    </button>
-                  </div>
-                )}
+                {corpo}
               </div>
             </motion.div>
           )}
@@ -820,6 +885,9 @@ function ProCarePaymentSection({ contrato, defaultExpanded = false }: { contrato
 }
 
 export function PaymentsPage() {
+  const rumiFlow = mockContracts.find((c) => c.isRumiFlow);
+  const contratoQuimicos = rumiFlow ? contratoQuimicosRumiFlow(rumiFlow) : null;
+
   return (
     <div className="bg-gray-50 pb-20 min-h-screen">
       {/* Header da Página - Seguindo padrão Meus Contratos */}
@@ -909,12 +977,14 @@ export function PaymentsPage() {
           productName="Ideagri"
         />
 
-        {/* RUMI FLOW Section */}
+        {/* RUMI FLOW Section — contrato de insumos e contrato de químicos */}
         <PaymentSection
           title="Rumi Flow"
           description="Histórico de pagamentos do plano premium"
           payments={mockPaymentsRumiFlow}
           productName="Rumi Flow"
+          quimicos={contratoQuimicos ? <ProCarePaymentBody contrato={contratoQuimicos} produto="Rumi Flow" /> : undefined}
+          quimicosBoletos={contratoQuimicos?.procare?.calendario.flatMap((e) => e.boletos)}
         />
 
         {/* ON FARM Section */}

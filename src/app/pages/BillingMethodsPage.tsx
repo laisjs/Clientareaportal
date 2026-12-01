@@ -11,10 +11,13 @@ import {
   CheckCircle2,
   Info,
   Mail,
+  Package,
+  FlaskConical,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../components/ui/utils';
-import { mockContracts } from '../../data/contracts';
+import { mockContracts, contratoQuimicosRumiFlow } from '../../data/contracts';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { toast } from 'sonner';
 import { ProductIcon } from '../components/ProductIcon';
 import { ContractDetailView } from '../components/ContractDetailView';
@@ -461,9 +464,11 @@ interface ContractAccordionProps {
   isExpanded: boolean;
   onToggle: () => void;
   onPaymentMethodChange: (contractId: string, newMethod: string, cardData?: CardData) => void;
+  /** Dentro de uma aba do Rumi Flow: mostra só o detalhe do contrato, sem o cabeçalho do cartão */
+  embedded?: boolean;
 }
 
-function ContractAccordion({ contract, isExpanded, onToggle, onPaymentMethodChange }: ContractAccordionProps) {
+function ContractAccordion({ contract, isExpanded, onToggle, onPaymentMethodChange, embedded = false }: ContractAccordionProps) {
   const [selectedMethod, setSelectedMethod] = useState(contract.billing.paymentMethod);
   const [showCardModal, setShowCardModal] = useState(false);
   const [showPaymentMethodModal, setShowPaymentMethodModal] = useState(false);
@@ -545,6 +550,14 @@ function ContractAccordion({ contract, isExpanded, onToggle, onPaymentMethodChan
         onClose={() => setShowEmailModal(false)}
       />
 
+      {embedded ? (
+        <ContractDetailView
+          contract={contract}
+          cardLastDigits={cardInfo?.number.slice(-4) || '0000'}
+          onEditPayment={() => setShowPaymentMethodModal(true)}
+          onChangeCard={() => setShowCardModal(true)}
+        />
+      ) : (
       <div className="bg-white rounded-lg border border-gray-100 overflow-hidden transition-all hover:shadow-md">
         <div
           className="px-4 py-2.5 cursor-pointer hover:bg-gray-50/50 transition-colors"
@@ -591,7 +604,75 @@ function ContractAccordion({ contract, isExpanded, onToggle, onPaymentMethodChan
           )}
         </AnimatePresence>
       </div>
+      )}
     </>
+  );
+}
+
+// ─── RumiFlowAccordion ────────────────────────────────────────────────────────
+// Rumi Flow tem dois contratos, cada um com o seu meio de pagamento.
+
+const ABA_CLASSE =
+  'flex-none h-auto !rounded-none border-0 border-b-2 border-transparent bg-transparent px-4 py-3 text-sm font-semibold text-gray-500 hover:text-gray-800 data-[state=active]:bg-transparent data-[state=active]:border-[#500d5b] data-[state=active]:text-[#500d5b] data-[state=active]:shadow-none';
+
+function RumiFlowAccordion({ contract, quimicos, isExpanded, onToggle, onPaymentMethodChange }: {
+  contract: any;
+  quimicos: any;
+  isExpanded: boolean;
+  onToggle: () => void;
+  onPaymentMethodChange: (contractId: string, newMethod: string, cardData?: CardData) => void;
+}) {
+  const nome = (c: any) => (c.billing.paymentMethod.toLowerCase().includes('cartão') ? 'Cartão de Crédito' : 'Boleto');
+  const resumo = nome(contract) === nome(quimicos) ? nome(contract) : `Insumos: ${nome(contract)} · Químicos: ${nome(quimicos)}`;
+
+  return (
+    <div className="bg-white rounded-lg border border-gray-100 overflow-hidden transition-all hover:shadow-md">
+      <div className="px-4 py-2.5 cursor-pointer hover:bg-gray-50/50 transition-colors" onClick={onToggle}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <ProductIcon productName={contract.productName} size="sm" className="shrink-0" />
+            <h3 className="text-sm font-semibold text-gray-900">{contract.planName}</h3>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <FileText className="size-4 text-gray-400" />
+              <span>{resumo}</span>
+            </div>
+            <ChevronDown className={cn('size-4 text-[#0057e5] transition-transform duration-200', isExpanded && 'rotate-180')} />
+          </div>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {isExpanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          >
+            <Tabs defaultValue="insumos" className="gap-0 border-t border-gray-100">
+              <TabsList className="h-auto w-full justify-start gap-1 !rounded-none bg-transparent px-4 pt-1 pb-0 border-b border-gray-200 overflow-x-auto">
+                <TabsTrigger value="insumos" className={ABA_CLASSE}>
+                  <Package className="size-4" />
+                  Contrato insumos
+                </TabsTrigger>
+                <TabsTrigger value="quimicos" className={ABA_CLASSE}>
+                  <FlaskConical className="size-4" />
+                  Contrato químicos
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="insumos">
+                <ContractAccordion embedded contract={contract} isExpanded onToggle={onToggle} onPaymentMethodChange={onPaymentMethodChange} />
+              </TabsContent>
+              <TabsContent value="quimicos">
+                <ContractAccordion embedded contract={quimicos} isExpanded onToggle={onToggle} onPaymentMethodChange={onPaymentMethodChange} />
+              </TabsContent>
+            </Tabs>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -601,7 +682,12 @@ export function BillingMethodsPage() {
   const activeContracts = mockContracts.filter((c) => c.status === 'Vigente');
   const [expandedContracts, setExpandedContracts] = useState<string[]>([]);
   const [contractPaymentMethods, setContractPaymentMethods] = useState<{ [key: string]: string }>(
-    Object.fromEntries(activeContracts.map((c) => [c.id, c.billing.paymentMethod])),
+    Object.fromEntries(
+      activeContracts.flatMap((c) => [
+        [c.id, c.billing.paymentMethod],
+        ...(c.quimicosRumiFlow ? [[`${c.id}-Q`, c.quimicosRumiFlow.billing.paymentMethod]] : []),
+      ]),
+    ),
   );
 
   const toggleContract = (contractId: string) => {
@@ -651,7 +737,22 @@ export function BillingMethodsPage() {
             <h2 className="text-sm font-semibold text-gray-900">Contratos Vigentes</h2>
           </div>
           <div className="space-y-3">
-            {activeContracts.map((contract) => (
+            {activeContracts.map((contract) => {
+              const comMeio = { ...contract, billing: { ...contract.billing, paymentMethod: contractPaymentMethods[contract.id] } };
+              const quimicos = contratoQuimicosRumiFlow(contract);
+              if (contract.isRumiFlow && quimicos) {
+                return (
+                  <RumiFlowAccordion
+                    key={contract.id}
+                    contract={comMeio}
+                    quimicos={{ ...quimicos, billing: { ...quimicos.billing, paymentMethod: contractPaymentMethods[quimicos.id] } }}
+                    isExpanded={expandedContracts.includes(contract.id)}
+                    onToggle={() => toggleContract(contract.id)}
+                    onPaymentMethodChange={handlePaymentMethodChange}
+                  />
+                );
+              }
+              return (
               <ContractAccordion
                 key={contract.id}
                 contract={{ ...contract, billing: { ...contract.billing, paymentMethod: contractPaymentMethods[contract.id] } }}
@@ -659,7 +760,8 @@ export function BillingMethodsPage() {
                 onToggle={() => toggleContract(contract.id)}
                 onPaymentMethodChange={handlePaymentMethodChange}
               />
-            ))}
+              );
+            })}
           </div>
         </section>
       </main>
